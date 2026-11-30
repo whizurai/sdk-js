@@ -18,6 +18,8 @@ import {
   OutcomeRunAsset,
   OutcomeRunEvent,
   OutcomeRunHandle,
+  OutcomeRunResult,
+  SavedOutcomeResult,
   RunOutcomeRequest,
   TERMINAL_OUTCOME_RUN_STATUSES,
 } from '../types';
@@ -73,6 +75,21 @@ export class OutcomesResource {
   async assets(runId: string): Promise<OutcomeRunAsset[]> {
     const res = await this.http.get(`/v1/outcomes/runs/${encodeURIComponent(runId)}/assets`);
     return (res.data?.assets ?? []) as OutcomeRunAsset[];
+  }
+
+  /** Results of a successful run, each with the asset it already is (`GET /v1/outcomes/runs/{id}/results`). */
+  async results(runId: string): Promise<OutcomeRunResult[]> {
+    const res = await this.http.get(`/v1/outcomes/runs/${encodeURIComponent(runId)}/results`);
+    return (res.data?.results ?? []) as OutcomeRunResult[];
+  }
+
+  /** Save one result to Assets. Safe to repeat: the same result is always the same artifact. */
+  async saveResult(runId: string, key: string): Promise<SavedOutcomeResult> {
+    const res = await this.http.post(
+      `/v1/outcomes/runs/${encodeURIComponent(runId)}/results/${encodeURIComponent(key)}/save`,
+      {},
+    );
+    return res.data as SavedOutcomeResult;
   }
 
   /** Runs of one outcome, newest first, cursor-paginated (`GET /v1/outcomes/{slug}/runs`). */

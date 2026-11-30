@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.14.0
+
+### Added
+
+- `outcomes.results(runId)` and `outcomes.saveResult(runId, key)`: list a successful
+  run's results and save one to Assets. Saving is idempotent. Types
+  `OutcomeRunResult`, `SavedOutcomeResult`; `OutcomeRun.appId`.
+
+### Fixed
+
+- `artifacts.list` `total` is every matching artifact, not the page length.
+
 ## 3.13.0
 
 ### Added
