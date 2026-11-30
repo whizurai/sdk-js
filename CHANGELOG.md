@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.15.0
+
+### Added
+
+- `client.files`: `upload({ data, filename, contentType })` (`POST /v1/files`), `get(id)` and
+  `download(id)`. Pass an uploaded file's `id` or `url` as a file or image input of a run.
+  Types: `StoredFile`, `UploadFileParams` (mirroring `@whizurai/types` 1.18.0).
+
 ## 3.14.0
 
 ### Added
