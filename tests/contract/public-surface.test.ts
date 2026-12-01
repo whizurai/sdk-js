@@ -50,7 +50,7 @@ describe('Public Surface Snapshot Test', () => {
   it('should ONLY export capability-first resources in WhizuraiClient', () => {
     const client = makeClient();
 
-    const expectedResources = ['capabilities', 'runs', 'artifacts', 'triggers', 'outcomes'];
+    const expectedResources = ['capabilities', 'runs', 'artifacts', 'triggers', 'outcomes', 'files'];
 
     const clientKeys = Object.keys(client).filter(
       (key) =>
