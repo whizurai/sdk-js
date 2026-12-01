@@ -7,6 +7,9 @@
 /** What starts an automation. `version` is a published version or `any`; it is always stated. */
 export type AutomationSource =
   | { kind: 'outcome'; outcomeId: string; version: string; output?: string }
+  /** Slugs. `output` is a key of the run's result, one its workflow declares. */
+  | { kind: 'capability'; capability: string; version: string; output?: string }
+  | { kind: 'workflow'; workflow: string; version: string; output?: string }
   | { kind: 'outcome_run'; runId: string; output?: string };
 
 /** Where one input of the started run comes from. Types are kept; `json_text` hands an object to a text input. */
@@ -46,7 +49,7 @@ export interface AutomationTarget {
   /** Not a platform one. */
   own: boolean;
   /** `inputs` and `open` are present when one target was asked for. `open` declares no inputs, so any name is accepted. */
-  versions: Array<{ version: string; open?: boolean; inputs?: AutomationTargetInput[] }>;
+  versions: Array<{ version: string; open?: boolean; inputs?: AutomationTargetInput[]; outputs?: Array<{ key: string; label: string }> }>;
 }
 
 /** What an automation started. */
@@ -76,8 +79,8 @@ export interface CreateAutomationInput {
   name: string;
   /** Default `run.succeeded`. */
   event?: AutomationEvent;
-  /** One outcome; one exact run is a one-shot. */
-  source: Extract<AutomationSource, { kind: 'outcome' }>;
+  /** An outcome, capability or workflow; one exact run is a one-shot. */
+  source: Exclude<AutomationSource, { kind: 'outcome_run' }>;
   action: AutomationAction;
   enabled?: boolean;
   /** Optional limit inside the app's budget, ACU per UTC day. */
@@ -116,7 +119,8 @@ export interface AutomationExecution {
   automationName?: string;
   automationRevision: number | null;
   sourceEventId: string | null;
-  source: { kind: string; id: string };
+  /** `workflowRunId` is the run page of a capability or workflow run. */
+  source: { kind: string; id: string; workflowRunId?: string | null };
   action: AutomationAction;
   input: Record<string, unknown> | null;
   /** `started` means a run exists; `blocked` waits for a person. */
