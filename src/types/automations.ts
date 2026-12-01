@@ -10,6 +10,8 @@ export type AutomationSource =
   /** Slugs. `output` is a key of the run's result, one its workflow declares. */
   | { kind: 'capability'; capability: string; version: string; output?: string }
   | { kind: 'workflow'; workflow: string; version: string; output?: string }
+  /** A result of this outcome saved to Assets. Its event is `asset.saved`. */
+  | { kind: 'saved_asset'; outcomeId: string; version: string; output?: string; type?: 'text' | 'json' | 'image' | 'video' | 'audio' | 'file' }
   | { kind: 'outcome_run'; runId: string; output?: string };
 
 /** Where one input of the started run comes from. Types are kept; `json_text` hands an object to a text input. */
@@ -17,7 +19,9 @@ export type AutomationMapping =
   | { from: 'constant'; value: unknown }
   | { from: 'output'; output: string; path?: string; format?: 'value' | 'json_text' }
   | { from: 'run'; field: 'id' | 'outcome' | 'version' }
-  | { from: 'error'; field: 'code' | 'message' };
+  | { from: 'error'; field: 'code' | 'message' }
+  /** Only for `asset.saved`. */
+  | { from: 'asset'; field: 'id' | 'type' | 'url' | 'filename' };
 
 /** What it runs. `version` is a published version or `latest`. */
 export type AutomationAction =
@@ -67,7 +71,7 @@ export interface AutomationChildRun {
   review: boolean;
 }
 
-export type AutomationEvent = 'run.succeeded' | 'run.failed';
+export type AutomationEvent = 'run.succeeded' | 'run.failed' | 'asset.saved';
 
 export interface AutomationIssue {
   field: string;
@@ -77,7 +81,7 @@ export interface AutomationIssue {
 
 export interface CreateAutomationInput {
   name: string;
-  /** Default `run.succeeded`. */
+  /** Default `run.succeeded`; `asset.saved` for a saved asset. */
   event?: AutomationEvent;
   /** An outcome, capability or workflow; one exact run is a one-shot. */
   source: Exclude<AutomationSource, { kind: 'outcome_run' }>;

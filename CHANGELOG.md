@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.18.0
+
+### Added
+
+- Automations can start when a result is saved to Assets: the `saved_asset` source, the
+  `asset.saved` event and the `asset` mapping. Types mirror `@whizurai/types` 1.21.0.
+
 ## 3.17.0
 
 ### Added
