@@ -400,3 +400,4 @@ export * from './gateway-inference';
 export * from './video-routes';
 export * from './model-catalog';
 export * from './outcomes';
+export * from './automations';

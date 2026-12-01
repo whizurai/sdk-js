@@ -1,0 +1,109 @@
+/**
+ * Automations — when an outcome run finishes, start another with its results
+ * (whizai-platform docs/automations.md, /v1/automations). Unknown settings are
+ * refused by the platform, never ignored.
+ */
+
+/** What starts an automation. `version` is a published version or `any`; it is always stated. */
+export type AutomationSource =
+  | { kind: 'outcome'; outcomeId: string; version: string; output?: string }
+  | { kind: 'outcome_run'; runId: string; output?: string };
+
+/** Where one input of the started run comes from. Types are kept; `json_text` hands an object to a text input. */
+export type AutomationMapping =
+  | { from: 'constant'; value: unknown }
+  | { from: 'output'; output: string; path?: string; format?: 'value' | 'json_text' }
+  | { from: 'run'; field: 'id' | 'outcome' | 'version' }
+  | { from: 'error'; field: 'code' | 'message' };
+
+/** What it runs. `version` is a published version or `latest`. */
+export interface AutomationAction {
+  type: 'run_outcome';
+  outcomeId: string;
+  version: string;
+  executionPolicy?: 'automatic' | 'review';
+  inputs: Record<string, AutomationMapping>;
+}
+
+export type AutomationEvent = 'run.succeeded' | 'run.failed';
+
+export interface AutomationIssue {
+  field: string;
+  code: string;
+  message: string;
+}
+
+export interface CreateAutomationInput {
+  name: string;
+  /** Default `run.succeeded`. */
+  event?: AutomationEvent;
+  /** One outcome; one exact run is a one-shot. */
+  source: Extract<AutomationSource, { kind: 'outcome' }>;
+  action: AutomationAction;
+  enabled?: boolean;
+  /** Optional limit inside the app's budget, ACU per UTC day. */
+  dailyLimitAcu?: number | null;
+}
+
+export interface AutomationOneShotInput {
+  name: string;
+  /** Wait for success, use a finished run now, or act on failure. */
+  mode: 'when_succeeds' | 'use_results' | 'on_failure';
+  /** The same id is the same execution; a new id is a deliberate new one. */
+  clientRequestId: string;
+  source: Extract<AutomationSource, { kind: 'outcome_run' }>;
+  action: AutomationAction;
+  dailyLimitAcu?: number | null;
+}
+
+export interface Automation {
+  id: string;
+  appId: string;
+  name: string;
+  enabled: boolean;
+  revision: number;
+  event: AutomationEvent;
+  source: AutomationSource;
+  action: AutomationAction;
+  dailyLimitAcu: number | null;
+  oneShot: boolean;
+  completedAt: string | null;
+  fireCount: number;
+}
+
+export interface AutomationExecution {
+  id: string;
+  automationId: string;
+  automationName?: string;
+  automationRevision: number | null;
+  sourceEventId: string | null;
+  source: { kind: string; id: string };
+  action: AutomationAction;
+  input: Record<string, unknown> | null;
+  /** `started` means a run exists; `blocked` waits for a person. */
+  status: 'pending' | 'started' | 'blocked' | 'failed' | 'not_fired';
+  reasonCode: string | null;
+  reason: string | null;
+  attempts: number;
+  depth: number;
+  rootId: string | null;
+  reservedAcu: number | null;
+  childRun: { kind: string; id: string; outcome: string; status: string; acuConsumed: number | null; review: boolean } | null;
+  createdAt: string;
+  startedAt: string | null;
+}
+
+export interface AutomationBudget {
+  appId: string;
+  /** Null until the app's budget is set; automations need one. */
+  dailyLimitAcu: number | null;
+  usedAcuToday: number;
+  resetsAt: string;
+}
+
+export interface AutomationTestResult {
+  matched: boolean;
+  checks: Array<{ check: string; expected: string; actual: string; ok: boolean }>;
+  input: Record<string, unknown> | null;
+  issues: AutomationIssue[];
+}
