@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.17.0
+
+### Added
+
+- Automations can run a capability or a workflow: `AutomationAction` is now a union of
+  `run_outcome`, `run_capability` and `run_workflow`; check `type` before reading `outcomeId`.
+  `AutomationTarget`, `AutomationChildRun`, `OutcomeRun.automation`.
+- `client.automations.targets(kind, { target })`. Types mirror `@whizurai/types` 1.20.0.
+
 ## 3.16.0
 
 ### Added

@@ -1,5 +1,5 @@
 /**
- * Automations — when an outcome run finishes, start another with its results
+ * Automations — when an outcome run finishes, start an outcome, capability or workflow with its results
  * (whizai-platform docs/automations.md, /v1/automations). Unknown settings are
  * refused by the platform, never ignored.
  */
@@ -17,12 +17,51 @@ export type AutomationMapping =
   | { from: 'error'; field: 'code' | 'message' };
 
 /** What it runs. `version` is a published version or `latest`. */
-export interface AutomationAction {
-  type: 'run_outcome';
-  outcomeId: string;
-  version: string;
-  executionPolicy?: 'automatic' | 'review';
-  inputs: Record<string, AutomationMapping>;
+export type AutomationAction =
+  | {
+      type: 'run_outcome';
+      outcomeId: string;
+      version: string;
+      executionPolicy?: 'automatic' | 'review';
+      inputs: Record<string, AutomationMapping>;
+    }
+  /** `capability` is a slug: the organization's own or a platform one. */
+  | { type: 'run_capability'; capability: string; version: string; inputs: Record<string, AutomationMapping> }
+  /** `workflow` is a slug: this app's own or a platform one. */
+  | { type: 'run_workflow'; workflow: string; version: string; inputs: Record<string, AutomationMapping> };
+
+export interface AutomationTargetInput {
+  key: string;
+  label: string;
+  required: boolean;
+  type: string | null;
+  control: string | null;
+  options: unknown[] | null;
+}
+
+/** A capability or workflow an app may run, newest version first. */
+export interface AutomationTarget {
+  slug: string;
+  name: string;
+  /** Not a platform one. */
+  own: boolean;
+  /** `inputs` and `open` are present when one target was asked for. `open` declares no inputs, so any name is accepted. */
+  versions: Array<{ version: string; open?: boolean; inputs?: AutomationTargetInput[] }>;
+}
+
+/** What an automation started. */
+export interface AutomationChildRun {
+  kind: 'outcome_run' | 'capability_run' | 'workflow_run';
+  id: string;
+  /** Slug of the outcome, capability or workflow. */
+  name: string;
+  /** Outcome runs only. */
+  outcome?: string;
+  /** The run page of a capability or workflow run. */
+  workflowRunId?: string | null;
+  status: string;
+  acuConsumed: number | null;
+  review: boolean;
 }
 
 export type AutomationEvent = 'run.succeeded' | 'run.failed';
@@ -88,7 +127,7 @@ export interface AutomationExecution {
   depth: number;
   rootId: string | null;
   reservedAcu: number | null;
-  childRun: { kind: string; id: string; outcome: string; status: string; acuConsumed: number | null; review: boolean } | null;
+  childRun: AutomationChildRun | null;
   createdAt: string;
   startedAt: string | null;
 }
