@@ -188,7 +188,7 @@ export interface Artifact {
 
 export interface ListArtifactsResponse {
   artifacts: Artifact[];
-  /** Number of artifacts in this page (mirrors the platform `count`). */
+  /** Every artifact matching the filters, across pages. */
   total?: number;
   count?: number;
 }
