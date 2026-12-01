@@ -4,7 +4,7 @@ const http = () => {
   const calls: unknown[][] = [];
   const answer = (method: string) => async (...args: unknown[]) => {
     calls.push([method, ...args]);
-    return { data: { automation: { id: 'a' }, execution: { id: 'e' }, executions: [{ id: 'e' }], budget: { dailyLimitAcu: 5 }, matched: true, replayed: false } };
+    return { data: { automation: { id: 'a' }, execution: { id: 'e' }, executions: [{ id: 'e' }], targets: [{ slug: 'x' }], budget: { dailyLimitAcu: 5 }, matched: true, replayed: false } };
   };
   return { calls, client: { get: answer('get'), post: answer('post'), put: answer('put'), delete: answer('delete') } as never };
 };
@@ -22,6 +22,7 @@ describe('AutomationsResource', () => {
     expect((await automations.retry('e')).id).toBe('e');
     expect((await automations.setBudget(5)).dailyLimitAcu).toBe(5);
     expect(await automations.executions({ sourceRunId: 'r' })).toHaveLength(1);
+    expect(await automations.targets('workflow', { target: 'x' })).toEqual([{ slug: 'x' }]);
     expect(calls).toEqual([
       ['post', '/v1/automations', rule, { params: { appId: 'app' } }],
       ['post', '/v1/automations/one-shots', shot, { params: {} }],
@@ -29,6 +30,7 @@ describe('AutomationsResource', () => {
       ['post', '/v1/automations/executions/e/retry', {}, { params: {} }],
       ['put', '/v1/automations/budget', { dailyLimitAcu: 5 }, { params: {} }],
       ['get', '/v1/automations/executions', { params: { sourceRunId: 'r' } }],
+      ['get', '/v1/automations/targets', { params: { target: 'x', kind: 'workflow' } }],
     ]);
   });
 });

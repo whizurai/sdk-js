@@ -98,6 +98,15 @@ export interface OutcomeRun {
   startedAt: string;
   /** ISO-8601; null until terminal. */
   completedAt: string | null;
+  /** What started this run, when an automation did. */
+  automation?: {
+    executionId: string;
+    automationId: string | null;
+    automationName: string | null;
+    source: { kind: string | null; id: string | null } | null;
+    depth: number;
+    rootRunId: string | null;
+  } | null;
 }
 
 export interface GetOutcomeRunResponse {

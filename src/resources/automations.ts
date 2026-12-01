@@ -10,6 +10,7 @@ import {
   AutomationExecution,
   AutomationIssue,
   AutomationOneShotInput,
+  AutomationTarget,
   AutomationTestResult,
   CreateAutomationInput,
 } from '../types';
@@ -59,6 +60,12 @@ export class AutomationsResource {
   async oneShot(input: AutomationOneShotInput, scope: AutomationScope = {}): Promise<{ automation: Automation; execution: AutomationExecution | null; replayed: boolean }> {
     const res = await this.http.post(path('one-shots'), input, { params: scope });
     return res.data;
+  }
+
+  /** Capabilities or workflows an automation here may run; `target` returns one with each version's inputs. */
+  async targets(kind: 'capability' | 'workflow', options: AutomationScope & { target?: string } = {}): Promise<AutomationTarget[]> {
+    const res = await this.http.get(path('targets'), { params: { ...options, kind } });
+    return res.data.targets ?? [];
   }
 
   async executions(options: AutomationScope & { automationId?: string; sourceRunId?: string; limit?: number } = {}): Promise<AutomationExecution[]> {
