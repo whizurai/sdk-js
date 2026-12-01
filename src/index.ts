@@ -32,6 +32,7 @@ import { RunsResource } from './resources/runs';
 import { ArtifactsResource } from './resources/artifacts';
 import { TriggersResource } from './resources/triggers';
 import { OutcomesResource } from './resources/outcomes';
+import { AutomationsResource } from './resources/automations';
 import { FilesResource } from './resources/files';
 import { InferenceResource } from './resources/inference';
 import { GatewayInferenceResource } from './resources/gateway-inference';
@@ -72,6 +73,8 @@ export class WhizuraiClient {
   readonly triggers: TriggersResource;
   /** Run published outcomes by slug, poll them, read their assets, and drive interactive runs. */
   readonly outcomes: OutcomesResource;
+  /** Start an outcome with another run's results. */
+  readonly automations: AutomationsResource;
   /** Upload the files a run takes and download files by id. */
   readonly files: FilesResource;
 
@@ -99,6 +102,7 @@ export class WhizuraiClient {
     this.artifacts = new ArtifactsResource(this._http);
     this.triggers = new TriggersResource(this._http);
     this.outcomes = new OutcomesResource(this._http);
+    this.automations = new AutomationsResource(this._http);
     this.files = new FilesResource(this._http);
     this._inference = new InferenceResource(this._config);
     this._gatewayInference = new GatewayInferenceResource(this._http);
@@ -226,6 +230,8 @@ export { ArtifactsResource } from './resources/artifacts';
 export type { ListArtifactsOptions } from './resources/artifacts';
 export { TriggersResource } from './resources/triggers';
 export { OutcomesResource } from './resources/outcomes';
+export { AutomationsResource } from './resources/automations';
+export type { AutomationScope } from './resources/automations';
 export { FilesResource } from './resources/files';
 export type { StoredFile, UploadFileParams } from './types/files';
 export type { RunOutcomeOptions, PollOutcomeRunOptions, OutcomeCommandOptions } from './resources/outcomes';

@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.16.0
+
+### Added
+
+- `client.automations`: rules that start an outcome when another finishes, one-shots
+  over one exact run, executions, retry, test and the app's daily budget
+  (`/v1/automations`). Types mirror `@whizurai/types` 1.19.0.
+
 ## 3.15.0
 
 ### Added
