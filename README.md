@@ -276,84 +276,57 @@ const trail = await client.outcomes.events(handle.id); // oldest first
   `ACTION_KEY_REUSED`.
 - Platform doc: `whizai-platform/docs/interactive-outcome-runs.md`.
 
-## Triggers
+## Automations
 
-Triggers automate capability execution based on events.
-
-### List Triggers
-
-```typescript
-const { triggers } = await client.triggers.list({
-  enabled: true
-});
-
-triggers.forEach(trigger => {
-  console.log(`${trigger.name}: ${trigger.eventType}`);
-});
-```
-
-### Create Trigger
+An automation starts an outcome, capability or workflow when a run finishes, a
+step succeeds, a schedule comes round, a result is saved to Assets or a
+primitive is created. An app-bound API key implies the app; any other caller
+passes `{ appId }`. Unknown settings are refused, never ignored.
+Platform doc: `whizai-platform/docs/automations.md`.
 
 ```typescript
-// Create a trigger that executes a capability when an artifact is created
-const trigger = await client.triggers.create({
-  name: 'Auto-process uploads',
-  description: 'Process images automatically when uploaded',
-  eventType: 'artifact.created',
-  filters: {
-    type: 'image',
-    labels: { category: 'user-upload' }
+// Every weekday at 09:00 Los Angeles time, run a workflow with the slot's date.
+const { automation, warnings } = await client.automations.create({
+  name: 'Morning digest',
+  event: 'schedule.fired',
+  source: { kind: 'schedule', cron: '0 9 * * 1-5', timezone: 'America/Los_Angeles', missed: 'skip' },
+  action: {
+    type: 'run_workflow',
+    workflow: 'daily-digest',
+    version: 'latest',
+    inputs: { day: { from: 'schedule', field: 'date' } },
   },
-  actionType: 'execute_capability',
-  actionConfig: {
-    capabilityId: 'cap_abc123',
-    inputMapping: {
-      imageUrl: '{{artifact.url}}',
-      source: '{{artifact.labels.source}}'
-    }
-  },
-  enabled: true
+});
+console.log(automation.nextRunAt);
+
+// When a dataset is created, hand its slug to a capability.
+await client.automations.create({
+  name: 'Index new datasets',
+  event: 'primitive.created',
+  source: { kind: 'primitive', type: 'dataset', status: 'active' },
+  action: { type: 'run_capability', capability: 'dataset-index', version: 'latest', inputs: { slug: { from: 'primitive', field: 'slug' } } },
 });
 
-console.log(`Trigger created: ${trigger.id}`);
-```
-
-### Update Trigger
-
-```typescript
-await client.triggers.update('trig_abc123', {
-  enabled: false,
-  filters: {
-    type: 'image',
-    labels: { category: 'user-upload', priority: 'high' }
-  }
+// One downstream run from one exact capability or workflow run.
+const { source } = await client.automations.runSource('run_abc123');
+await client.automations.oneShot({
+  name: 'Caption this run',
+  mode: 'use_results',
+  clientRequestId: 'caption-run_abc123',
+  source,
+  action: { type: 'run_capability', capability: 'caption', version: 'latest', inputs: { text: { from: 'output', output: 'summary' } } },
 });
 ```
 
-### Delete Trigger
+- A `step` source (`event: 'step.succeeded'`) names `producer`, `target`, `version` and
+  `step`; `targets(kind, { target })` lists each version's `steps`.
+- Also: `list`, `get`, `update`, `delete`, `test`, `executions`, `retry`, `budget`, `setBudget`.
 
-```typescript
-await client.triggers.delete('trig_abc123');
-```
+## Triggers (deprecated)
 
-### Test Trigger
-
-```typescript
-// Test a trigger with sample event data
-const result = await client.triggers.test('trig_abc123', {
-  artifact: {
-    id: 'art_test',
-    url: 'https://example.com/test.jpg',
-    type: 'image',
-    labels: { category: 'user-upload' }
-  }
-});
-
-if (result.success) {
-  console.log('Trigger executed successfully');
-  console.log('Created run:', result.result?.runId);
-}
-```
+`client.triggers` is deprecated: the platform removed `/v1/triggers`
+(whizai-platform #1205), so its calls answer 404. Use `client.automations`.
+It will be removed in the next major version.
 
 ## Complete Example
 

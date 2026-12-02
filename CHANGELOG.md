@@ -5,7 +5,19 @@
 ### Added
 
 - Automations can start when a result is saved to Assets: the `saved_asset` source, the
-  `asset.saved` event and the `asset` mapping. Types mirror `@whizurai/types` 1.21.0.
+  `asset.saved` event and the `asset` mapping.
+- Automations can start when a step succeeds (`step` source, `step.succeeded`), on a schedule
+  (`schedule` source, `schedule.fired`, `schedule` mapping, `Automation.nextRunAt`) and when a
+  primitive is created (`primitive` source, `primitive.created`, `primitive` mapping). Target
+  versions list their `steps` and say whether they are `reviewable`.
+- One-shots over one exact capability or workflow run (`capability_run`, `workflow_run`);
+  `client.automations.runSource(runId)` (`GET /v1/automations/run-source/:runId`) says what a
+  run page can be used as. Types mirror `@whizurai/types` 1.21.0.
+
+### Deprecated
+
+- `client.triggers` / `TriggersResource`: the platform removed `/v1/triggers`
+  (whizai-platform #1205). Use `client.automations`. Removed in the next major version.
 
 ## 3.17.0
 
