@@ -13,6 +13,11 @@ import {
   UpdateTriggerInput,
 } from '../types';
 
+/**
+ * @deprecated The platform removed `/v1/triggers` (whizai-platform #1205); every call
+ * now fails. Use `client.automations` (`AutomationsResource`). Kept so code that
+ * references it still compiles; it will be removed in the next major version.
+ */
 export class TriggersResource {
   constructor(private readonly http: AxiosInstance) {}
 

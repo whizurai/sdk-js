@@ -1,6 +1,6 @@
 /**
- * Automations resource — when an outcome run finishes, start another with its
- * results. An app-bound API key implies the app; any other caller passes `appId`.
+ * Automations resource — when a run finishes, a step succeeds, a schedule comes
+ * round or a primitive is created, start an outcome, capability or workflow. An app-bound API key implies the app; any other caller passes `appId`.
  */
 
 import { AxiosInstance } from 'axios';
@@ -10,6 +10,7 @@ import {
   AutomationExecution,
   AutomationIssue,
   AutomationOneShotInput,
+  AutomationRunSource,
   AutomationTarget,
   AutomationTestResult,
   CreateAutomationInput,
@@ -66,6 +67,12 @@ export class AutomationsResource {
   async targets(kind: 'capability' | 'workflow', options: AutomationScope & { target?: string } = {}): Promise<AutomationTarget[]> {
     const res = await this.http.get(path('targets'), { params: { ...options, kind } });
     return res.data.targets ?? [];
+  }
+
+  /** What a capability or workflow run page can be a one-shot's source as. 404 `NOT_A_SOURCE` when it cannot. */
+  async runSource(runId: string, scope: AutomationScope = {}): Promise<AutomationRunSource> {
+    const res = await this.http.get(path('run-source', runId), { params: scope });
+    return res.data;
   }
 
   async executions(options: AutomationScope & { automationId?: string; sourceRunId?: string; limit?: number } = {}): Promise<AutomationExecution[]> {

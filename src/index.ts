@@ -2,9 +2,10 @@
  * Whizurai TypeScript/JavaScript SDK
  *
  * Official, capability-first SDK for the Whizurai Platform. The client exposes
- * five resources — `capabilities`, `runs`, `artifacts`, `triggers`, `outcomes` —
+ * resources — `capabilities`, `runs`, `artifacts`, `outcomes`, `automations`, `files` —
  * mirroring the platform's public REST surface (`/v1/capabilities/{id}/execute`,
- * `/v1/workflow-runs`, `/v1/artifacts`, `/v1/triggers`, `/v1/outcomes`).
+ * `/v1/workflow-runs`, `/v1/artifacts`, `/v1/outcomes`, `/v1/automations`, `/v1/files`).
+ * `triggers` is deprecated: the platform removed `/v1/triggers`.
  *
  * @example
  * ```ts
@@ -69,11 +70,14 @@ export class WhizuraiClient {
   readonly runs: RunsResource;
   /** List and fetch run artifacts. */
   readonly artifacts: ArtifactsResource;
-  /** Manage event-driven triggers. */
+  /**
+   * Manage event-driven triggers.
+   * @deprecated The platform removed `/v1/triggers` (whizai-platform #1205). Use `automations`.
+   */
   readonly triggers: TriggersResource;
   /** Run published outcomes by slug, poll them, read their assets, and drive interactive runs. */
   readonly outcomes: OutcomesResource;
-  /** Start an outcome with another run's results. */
+  /** Start an outcome, capability or workflow from a run, a step, a schedule or a new primitive. */
   readonly automations: AutomationsResource;
   /** Upload the files a run takes and download files by id. */
   readonly files: FilesResource;
