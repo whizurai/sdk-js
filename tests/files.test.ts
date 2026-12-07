@@ -29,3 +29,13 @@ it('reads metadata and bytes by id', async () => {
   expect((await client().files.download('a/b')).byteLength).toBe(3);
   expect(http.get.mock.calls.map(([p]) => p)).toEqual(['/v1/files/a%2Fb', '/v1/files/a%2Fb/download']);
 });
+
+it('checks private readiness and explicitly marks private uploads', async () => {
+  const policy = { storage: { access: 'private-signed-v1', ready: true, grantSeconds: 604800 } };
+  http.get.mockResolvedValueOnce({ data: policy });
+  await expect(client().files.privacy()).resolves.toEqual(policy);
+  expect(http.get).toHaveBeenLastCalledWith('/v1/files/privacy');
+  http.post.mockResolvedValueOnce({ data: { file: { id: 'private' } } });
+  await client().files.upload({ data: new Uint8Array([1]), filename: 'pet.png', contentType: 'image/png', storageAccess: 'private' });
+  expect(http.post.mock.calls[http.post.mock.calls.length - 1][1].get('storageAccess')).toBe('private');
+});

@@ -255,6 +255,8 @@ export interface RunCapabilityOptions {
    * (the run's completion webhook) and `providerAttemptPolicy`.
    */
   runFlags?: {
+    /** Private inputs, intermediates and outputs; rejects unavailable private storage. */
+    storageAccess?: 'private';
     executionProfile?: 'mock' | 'live_smoke' | 'live_full';
     callbackUrl?: string;
     providerAttemptPolicy?: { maxAttempts: number };

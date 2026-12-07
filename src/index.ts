@@ -237,7 +237,7 @@ export { OutcomesResource } from './resources/outcomes';
 export { AutomationsResource } from './resources/automations';
 export type { AutomationScope } from './resources/automations';
 export { FilesResource } from './resources/files';
-export type { StoredFile, UploadFileParams } from './types/files';
+export type { StoredFile, UploadFileParams, PrivateStoragePolicy } from './types/files';
 export type { RunOutcomeOptions, PollOutcomeRunOptions, OutcomeCommandOptions } from './resources/outcomes';
 export { TERMINAL_OUTCOME_RUN_STATUSES } from './types/outcomes';
 export { InferenceResource, rerankDegradeReason } from './resources/inference';

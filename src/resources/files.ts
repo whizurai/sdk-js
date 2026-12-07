@@ -3,7 +3,7 @@
  */
 
 import { AxiosInstance } from 'axios';
-import { StoredFile, UploadFileParams } from '../types/files';
+import { StoredFile, UploadFileParams, PrivateStoragePolicy } from '../types/files';
 
 export class FilesResource {
   constructor(private readonly http: AxiosInstance) {}
@@ -12,16 +12,23 @@ export class FilesResource {
    * Upload one file, at most 50 MB (`POST /v1/files`, `write` scope). Pass the
    * returned `id` or `url` as a file or image input of a run.
    */
-  async upload({ data, filename, contentType }: UploadFileParams): Promise<StoredFile> {
+  async upload({ data, filename, contentType, storageAccess }: UploadFileParams): Promise<StoredFile> {
     const form = new FormData();
     const blob = data instanceof Blob ? data : new Blob([data as ArrayBuffer], { type: contentType });
     form.append('file', blob, filename);
+    if (storageAccess) form.append('storageAccess', storageAccess);
     const res = await this.http.post('/v1/files', form, {
       // Not the client's JSON default: axios sets the multipart boundary.
       headers: { 'Content-Type': 'multipart/form-data' },
       maxBodyLength: Infinity,
     });
     return res.data.file as StoredFile;
+  }
+
+  /** Checks private storage before uploading private inputs or spending processing credits. */
+  async privacy(): Promise<PrivateStoragePolicy> {
+    const res = await this.http.get('/v1/files/privacy');
+    return res.data as PrivateStoragePolicy;
   }
 
   /** One file's metadata (`GET /v1/files/{id}`, `read` scope). */
