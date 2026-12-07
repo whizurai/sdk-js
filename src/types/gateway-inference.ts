@@ -40,6 +40,8 @@ export type GatewayReasoningEffort = 'none' | 'low' | 'medium' | 'high';
  * customer identity, is dropped: identity comes from the API key.
  */
 export interface GatewayRequestMetadata {
+  /** Keep durable inference inputs and outputs in verified private storage. */
+  storageAccess?: 'private';
   priority?: PriorityClass;
   /** Deadline for the fleet job. The job is cancelled when it passes. */
   timeoutMs?: number;
