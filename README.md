@@ -411,6 +411,7 @@ audio comes back as an artifact. Input and result are typed
 | `kokoro` | `voice` preset (required) | `speed` | `null` |
 | `chatterbox` | default, or `referenceAudioArtifactId` | `exaggeration`, `cfgWeight` | `perth` |
 | `qwen3-tts` | `referenceAudioArtifactId` **and** `referenceText` (both required) | none | `null` |
+| `qwen3-tts-design` | `voiceDescription` (required): a voice made from words, no recording | none | `null` |
 
 `seed` and `priority` are accepted for every engine. The platform refuses an
 option an engine does not take (400 `invalid_option`); the SDK does not
@@ -432,6 +433,19 @@ const { run } = await client.capabilities.run(SPEECH_SYNTHESIZE, { ...input });
 The result's `referenceAudioSha256` / `referenceTextSha256` are what the worker
 actually conditioned on (`null` when no reference was used; never `null` for
 `qwen3-tts`). Compare them with what you sent before trusting the voice.
+
+`qwen3-tts-design` makes a new voice from a description; another `seed` gives
+another speaker. To keep one, clone it: pass the designed run's audio artifact
+as `referenceAudioArtifactId` and its text as `referenceText` to `qwen3-tts`.
+
+```typescript
+const audition: SpeechSynthesizeInput = {
+  text: 'Good morning. I would like to go to the park.',
+  engine: 'qwen3-tts-design',
+  voiceDescription: 'A deep, slow, gravelly older man, deadpan and unhurried.',
+  seed: 7,
+};
+```
 
 `words` and `timing` give word timing for read-along: each word's `startMs` /
 `endMs` in the audio and its `[charStart, charEnd)` span in the text as sent.
