@@ -214,6 +214,29 @@ describe('capabilities', () => {
     expect(result.servedEngine).toBe('qwen3-tts');
   });
 
+  it('run() passes a qwen3-tts-design speech input through unchanged', async () => {
+    mockHttp.post.mockResolvedValue({ data: { run: { id: 'r3', status: 'pending' } } });
+    const input: SpeechSynthesizeInput = {
+      text: 'Good morning.',
+      engine: 'qwen3-tts-design',
+      voiceDescription: 'A deep, slow, gravelly older man.',
+      seed: 7,
+    };
+    await client.capabilities.run(SPEECH_SYNTHESIZE, { ...input });
+    expect(mockHttp.post).toHaveBeenCalledWith(
+      '/v1/capabilities/speech%3Asynthesize/execute',
+      { input },
+      { headers: {} }
+    );
+
+    const result: Pick<SpeechSynthesizeResult, 'servedEngine' | 'servedVoice' | 'referenceAudioSha256'> = {
+      servedEngine: 'qwen3-tts-design',
+      servedVoice: 'designed',
+      referenceAudioSha256: null,
+    };
+    expect(result.servedVoice).toBe('designed');
+  });
+
   it('getRun() reads the capability-run route, not workflow-runs, and unwraps { run }', async () => {
     mockHttp.get.mockResolvedValue({ data: { run: { id: 'cr1', status: 'succeeded', result: { kind: 'coding' } } } });
     const run = await client.capabilities.getRun('cr1');
