@@ -419,6 +419,7 @@ audio comes back as an artifact. Input and result are typed
 | `chatterbox` | default, or `referenceAudioArtifactId` | `exaggeration`, `cfgWeight` | `perth` |
 | `qwen3-tts` | `referenceAudioArtifactId` **and** `referenceText` (both required) | none | `null` |
 | `qwen3-tts-design` | `voiceDescription` (required): a voice made from words, no recording | none | `null` |
+| `chatterbox-vc` | `performanceAudioArtifactId` **and** `referenceAudioArtifactId` (both required): a recorded performance re-spoken in the reference's voice | none | `perth` |
 
 `seed` and `priority` are accepted for every engine. The platform refuses an
 option an engine does not take (400 `invalid_option`); the SDK does not
@@ -453,6 +454,23 @@ const audition: SpeechSynthesizeInput = {
   seed: 7,
 };
 ```
+
+`chatterbox-vc` is speech to speech. It takes a recording of the line being
+performed and returns the same performance in another voice: timing and
+delivery stay, the voice changes, and the result is as long as the
+performance. `text` is the words spoken in the recording; nothing reads it
+aloud, it is what the result's word timing is measured against.
+
+```typescript
+const revoiced: SpeechSynthesizeInput = {
+  text: 'Not the vacuum again.', // the words of the performance
+  engine: 'chatterbox-vc',
+  performanceAudioArtifactId: take.artifactId, // PCM WAV, 1 to 30 seconds
+  referenceAudioArtifactId: voice.artifactId, // the voice to say it in
+};
+```
+
+Register either recording with `client.speech.registerReference` (below).
 
 ### Registering a reference recording
 
