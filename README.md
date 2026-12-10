@@ -447,6 +447,25 @@ const audition: SpeechSynthesizeInput = {
 };
 ```
 
+### Registering a reference recording
+
+`referenceAudioArtifactId` must name an Artifact of your application. The audio
+of an earlier speech run is one; for any other recording, register it:
+
+```typescript
+const reference = await client.speech.registerReference({
+  data: wavBytes, // PCM s16le mono WAV, 1 to 60 seconds, at most 16 MB
+  name: 'FeFe, kept audition',
+});
+// reference.artifactId -> referenceAudioArtifactId
+```
+
+The same application sending the same bytes again gets the same Artifact
+(`created: false`). A registered reference does not expire, unlike a run's
+audio output (90 days), so register a designed audition you mean to keep.
+The platform checks ownership and format only, never whether the speaker
+agreed to be cloned.
+
 `words` and `timing` give word timing for read-along: each word's `startMs` /
 `endMs` in the audio and its `[charStart, charEnd)` span in the text as sent.
 They carry no word text. `timing.source` is `engine` (the engine's own
