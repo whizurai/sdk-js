@@ -1,8 +1,8 @@
 /**
  * Speech Synthesis Capability Types
  *
- * Platform capability `speech:synthesize@v3` — text to speech on the local
- * fleet. Asynchronous: `capabilities.run` returns a run; the audio is an
+ * Platform capability `speech:synthesize@v4` — speech on the local fleet,
+ * from text or (v4) from a recorded performance. Asynchronous: `capabilities.run` returns a run; the audio is an
  * artifact. The capability is gated by `ENABLE_SPEECH_SYNTHESIS` on the
  * platform (default off), so a client may see it only once enabled.
  *
@@ -17,9 +17,12 @@ export const SPEECH_SYNTHESIZE = 'speech:synthesize' as const;
  * Engines. `qwen3-tts` (Qwen3-TTS 1.7B Base) clones a voice from a reference
  * recording plus its exact transcript; it has no preset voices.
  * `qwen3-tts-design` (Qwen3-TTS 1.7B VoiceDesign, capability v3) makes a voice
- * from a description in words and reads no recording.
+ * from a description in words and reads no recording. `chatterbox-vc`
+ * (Chatterbox voice conversion, capability v4) is speech to speech: it
+ * re-voices a recorded performance in the voice of a reference recording and
+ * reads no text aloud.
  */
-export type SpeechEngine = 'kokoro' | 'chatterbox' | 'qwen3-tts' | 'qwen3-tts-design';
+export type SpeechEngine = 'kokoro' | 'chatterbox' | 'chatterbox-vc' | 'qwen3-tts' | 'qwen3-tts-design';
 
 /**
  * Fleet priority class. `interactive` is deliberately absent: a call over
@@ -28,13 +31,17 @@ export type SpeechEngine = 'kokoro' | 'chatterbox' | 'qwen3-tts' | 'qwen3-tts-de
  */
 export type SpeechPriority = 'production' | 'batch' | 'backfill';
 
-/** Input contract for `speech:synthesize@v3`. */
+/** Input contract for `speech:synthesize@v4`. */
 export interface SpeechSynthesizeInput {
   /**
    * UTF-8 text, NFC-normalised by the platform. Plain text only: no SSML.
    * 1-2000 characters at the contract; each engine has a tighter cap
    * (read it from the capability's `experienceMeta`). Over the cap is
    * refused with `text_too_long`, never truncated or split.
+   *
+   * chatterbox-vc: the words spoken in the performance. No engine reads them
+   * aloud there; they are what the result's word timing is measured against,
+   * and the platform does not check them against the recording.
    */
   text: string;
 
@@ -57,10 +64,20 @@ export interface SpeechSynthesizeInput {
 
   /**
    * Reference voice, an artifact id owned by the calling app. chatterbox:
-   * optional. qwen3-tts: REQUIRED. kokoro, qwen3-tts-design: not accepted. The
-   * platform checks ownership and format only.
+   * optional. qwen3-tts, chatterbox-vc: REQUIRED (for chatterbox-vc it is the
+   * voice the performance is re-spoken in). kokoro, qwen3-tts-design: not
+   * accepted. The platform checks ownership and format only.
    */
   referenceAudioArtifactId?: string;
+
+  /**
+   * chatterbox-vc: REQUIRED. The recorded performance to re-voice, an artifact
+   * id owned by the calling app (PCM WAV, 1 to 30 seconds by default; outside
+   * that fails `performance_audio_invalid`). The result keeps its timing and
+   * delivery and is as long as the performance. Must not be the same artifact
+   * as the reference. Every other engine: not accepted (`invalid_option`).
+   */
+  performanceAudioArtifactId?: string;
 
   /**
    * qwen3-tts: REQUIRED. The exact transcript of the reference recording,
@@ -93,7 +110,7 @@ export interface SpeechWarning {
 }
 
 /**
- * Output of `speech:synthesize@v3`: the artifact's metadata. The primary
+ * Output of `speech:synthesize@v4`: the artifact's metadata. The primary
  * output is the audio file itself, as an artifact (`semanticType: "audio"`).
  *
  * Everything under "what actually served" comes from the executing worker,
@@ -118,8 +135,8 @@ export interface SpeechSynthesizeResult {
   servedEngine: SpeechEngine;
   /**
    * `af_heart`-style preset, `chatterbox-default`, `reference` (chatterbox
-   * with a reference, and always for qwen3-tts) or `designed` (always for
-   * qwen3-tts-design).
+   * with a reference, and always for qwen3-tts and chatterbox-vc) or
+   * `designed` (always for qwen3-tts-design).
    */
   servedVoice: string;
   /** The model id the runtime reported, e.g. `kokoro-82m`, `qwen3-tts-1.7b-base`. */
@@ -130,7 +147,7 @@ export interface SpeechSynthesizeResult {
   runtime: string;
   /** Observed by the server; free string. `null` when unknown. */
   deviceObserved: string | null;
-  /** `perth` for chatterbox output, otherwise `null` (kokoro and both qwen engines). */
+  /** `perth` for chatterbox and chatterbox-vc output, otherwise `null` (kokoro and both qwen engines). */
   watermark: 'perth' | null;
   /** `null` when no seed was applied. */
   seedApplied: number | null;
@@ -141,8 +158,8 @@ export interface SpeechSynthesizeResult {
    * Lowercase hex SHA-256 of the reference audio bytes the worker actually
    * conditioned on, computed by the worker. `null` when no reference was used
    * (always for qwen3-tts-design; or the worker predates this field). Never
-   * `null` for qwen3-tts: the platform refuses that commit with
-   * `output_unverifiable`.
+   * `null` for qwen3-tts or chatterbox-vc: the platform refuses that commit
+   * with `output_unverifiable`.
    */
   referenceAudioSha256: string | null;
   /**

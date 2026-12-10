@@ -237,6 +237,30 @@ describe('capabilities', () => {
     expect(result.servedVoice).toBe('designed');
   });
 
+  it('run() passes a chatterbox-vc speech input through unchanged', async () => {
+    mockHttp.post.mockResolvedValue({ data: { run: { id: 'r4', status: 'pending' } } });
+    const input: SpeechSynthesizeInput = {
+      text: 'Not the vacuum again.',
+      engine: 'chatterbox-vc',
+      performanceAudioArtifactId: 'art_take',
+      referenceAudioArtifactId: 'art_voice',
+    };
+    await client.capabilities.run(SPEECH_SYNTHESIZE, { ...input });
+    expect(mockHttp.post).toHaveBeenCalledWith(
+      '/v1/capabilities/speech%3Asynthesize/execute',
+      { input },
+      { headers: {} }
+    );
+
+    const result: Pick<SpeechSynthesizeResult, 'servedEngine' | 'servedVoice' | 'watermark' | 'referenceAudioSha256'> = {
+      servedEngine: 'chatterbox-vc',
+      servedVoice: 'reference',
+      watermark: 'perth',
+      referenceAudioSha256: 'a'.repeat(64),
+    };
+    expect(result.watermark).toBe('perth');
+  });
+
   it('getRun() reads the capability-run route, not workflow-runs, and unwraps { run }', async () => {
     mockHttp.get.mockResolvedValue({ data: { run: { id: 'cr1', status: 'succeeded', result: { kind: 'coding' } } } });
     const run = await client.capabilities.getRun('cr1');

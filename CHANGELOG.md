@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.23.0
+
+### Added
+
+- `speech:synthesize@v4`: `SpeechEngine` gains `chatterbox-vc` (speech to speech) and
+  `SpeechSynthesizeInput` gains `performanceAudioArtifactId`: a recorded performance re-spoken
+  in the voice of `referenceAudioArtifactId`. `text` is then the words of the performance. The
+  result reports `servedVoice: "reference"`, `watermark: "perth"` and the reference's
+  `referenceAudioSha256`. Types mirror `@whizurai/types` 1.26.0 (whizai-platform #1249).
+
 ## 3.22.0
 
 ### Added
