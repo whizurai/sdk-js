@@ -117,6 +117,55 @@ describe('client.outcomes', () => {
     await expect(err).rejects.toBeInstanceOf(WhizuraiError);
   });
 
+  it('quote() posts the request to /v1/outcomes/{slug}/quote and unwraps quote', async () => {
+    const quote = {
+      estimatedACU: 12,
+      source: 'quoted',
+      unlimited: false,
+      availableACU: 40,
+      canStart: true,
+      refusal: null,
+    };
+    mockHttp.post.mockResolvedValueOnce({ status: 200, data: { quote } });
+
+    const out = await client.outcomes.quote('product shot', {
+      inputs: { prompt: 'a red bicycle' },
+      variant: 'square',
+      appId: 'app_1',
+    });
+
+    expect(mockHttp.post).toHaveBeenCalledWith('/v1/outcomes/product%20shot/quote', {
+      inputs: { prompt: 'a red bicycle' },
+      variant: 'square',
+      appId: 'app_1',
+    });
+    expect(out).toEqual(quote);
+  });
+
+  it('quote() sends an empty body when given nothing and resolves a refusal', async () => {
+    const quote = {
+      estimatedACU: 12,
+      source: 'declared',
+      unlimited: false,
+      availableACU: 3,
+      canStart: false,
+      refusal: { code: 'INSUFFICIENT_BALANCE', message: 'Not enough ACU.' },
+    };
+    mockHttp.post.mockResolvedValueOnce({ status: 200, data: { quote } });
+    const out = await client.outcomes.quote('product-shot');
+    expect(mockHttp.post).toHaveBeenCalledWith('/v1/outcomes/product-shot/quote', {});
+    expect(out.canStart).toBe(false);
+    expect(out.refusal?.code).toBe('INSUFFICIENT_BALANCE');
+  });
+
+  it('quote() maps OUTCOME_NOT_FOUND to NotFoundError', async () => {
+    const err = responseErrorInterceptor(
+      makeAxiosError(404, { error: 'OUTCOME_NOT_FOUND', message: 'No such outcome.' })
+    );
+    mockHttp.post.mockReturnValueOnce(err);
+    await expect(client.outcomes.quote('missing')).rejects.toBeInstanceOf(NotFoundError);
+  });
+
   it('getRun() reads /v1/outcomes/runs/{id}', async () => {
     mockHttp.get.mockResolvedValueOnce({ data: { outcomeRun: run('RUNNING') } });
     const r = await client.outcomes.getRun('or_1');

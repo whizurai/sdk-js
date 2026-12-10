@@ -228,6 +228,13 @@ if (run.status === 'SUCCEEDED') {
   `TimeoutError` only when the run is still going at `timeout`.
 - `INSUFFICIENT_BALANCE` (402) carries `details.purchase.url`, where ACU can be
   added. `BILLING_NOT_PROVISIONED` (409) cannot be fixed by buying ACU.
+- `client.outcomes.quote(slug, { inputs, variant, appId })` says what a run with
+  these inputs would hold from the balance and whether it would start now,
+  without starting anything (`POST /v1/outcomes/{slug}/quote`). All fields are
+  optional and inputs may be incomplete. It resolves to `{ estimatedACU, source,
+  unlimited, availableACU, canStart, refusal }`; `canStart: false` still
+  resolves, with `refusal: { code, message }` (e.g. `INSUFFICIENT_BALANCE`).
+  One credit is one ACU.
 - `client.outcomes.getRun(id)` reads one run; `client.outcomes.listRuns(slug, { limit, cursor })`
   pages an outcome's runs, newest first.
 
