@@ -2,9 +2,10 @@
  * Whizurai TypeScript/JavaScript SDK
  *
  * Official, capability-first SDK for the Whizurai Platform. The client exposes
- * resources — `capabilities`, `runs`, `artifacts`, `outcomes`, `automations`, `files` —
+ * resources — `capabilities`, `runs`, `artifacts`, `outcomes`, `automations`, `files`, `speech` —
  * mirroring the platform's public REST surface (`/v1/capabilities/{id}/execute`,
- * `/v1/workflow-runs`, `/v1/artifacts`, `/v1/outcomes`, `/v1/automations`, `/v1/files`).
+ * `/v1/workflow-runs`, `/v1/artifacts`, `/v1/outcomes`, `/v1/automations`, `/v1/files`,
+ * `/v1/speech/references`).
  * `triggers` is deprecated: the platform removed `/v1/triggers`.
  *
  * @example
@@ -35,6 +36,7 @@ import { TriggersResource } from './resources/triggers';
 import { OutcomesResource } from './resources/outcomes';
 import { AutomationsResource } from './resources/automations';
 import { FilesResource } from './resources/files';
+import { SpeechResource } from './resources/speech';
 import { InferenceResource } from './resources/inference';
 import { GatewayInferenceResource } from './resources/gateway-inference';
 import {
@@ -81,6 +83,8 @@ export class WhizuraiClient {
   readonly automations: AutomationsResource;
   /** Upload the files a run takes and download files by id. */
   readonly files: FilesResource;
+  /** Register a recording as a speech reference, for the engines that clone a voice. */
+  readonly speech: SpeechResource;
 
   private readonly _http: AxiosInstance;
   private readonly _inference: InferenceResource;
@@ -108,6 +112,7 @@ export class WhizuraiClient {
     this.outcomes = new OutcomesResource(this._http);
     this.automations = new AutomationsResource(this._http);
     this.files = new FilesResource(this._http);
+    this.speech = new SpeechResource(this._http);
     this._inference = new InferenceResource(this._config);
     this._gatewayInference = new GatewayInferenceResource(this._http);
   }
@@ -238,6 +243,8 @@ export { AutomationsResource } from './resources/automations';
 export type { AutomationScope } from './resources/automations';
 export { FilesResource } from './resources/files';
 export type { StoredFile, UploadFileParams, PrivateStoragePolicy } from './types/files';
+export { SpeechResource } from './resources/speech';
+export type { SpeechReference, RegisterSpeechReferenceParams } from './types/speech';
 export type { RunOutcomeOptions, PollOutcomeRunOptions, OutcomeCommandOptions } from './resources/outcomes';
 export { TERMINAL_OUTCOME_RUN_STATUSES } from './types/outcomes';
 export { InferenceResource, rerankDegradeReason } from './resources/inference';

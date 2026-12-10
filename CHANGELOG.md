@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.21.0
+
+### Added
+
+- `client.speech.registerReference({ data, name })` (`POST /v1/speech/references`): register a
+  PCM WAV as an Artifact of the key's application and get the id to send as
+  `referenceAudioArtifactId`. Idempotent per application and per recording; the Artifact does
+  not expire. Types `SpeechReference`, `RegisterSpeechReferenceParams` mirror
+  `@whizurai/types` 1.24.0.
+
 ## 3.20.0
 
 ### Added
