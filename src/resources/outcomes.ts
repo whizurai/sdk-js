@@ -18,8 +18,10 @@ import {
   OutcomeRunAsset,
   OutcomeRunEvent,
   OutcomeRunHandle,
+  OutcomeRunQuote,
   OutcomeRunResult,
   SavedOutcomeResult,
+  QuoteOutcomeRequest,
   RunOutcomeRequest,
   TERMINAL_OUTCOME_RUN_STATUSES,
 } from '../types';
@@ -63,6 +65,17 @@ export class OutcomesResource {
     const body: RunOutcomeRequest = { ...options, inputs };
     const res = await this.http.post(`/v1/outcomes/${encodeURIComponent(slug)}/runs`, body);
     return res.data.outcomeRun as OutcomeRunHandle;
+  }
+
+  /**
+   * What a run of `slug` with these inputs would hold from the balance, and whether it would
+   * start now (`POST /v1/outcomes/{slug}/quote`). Nothing is started. Inputs may be incomplete:
+   * an unset input is priced at its default. `canStart: false` still resolves; `refusal` says why.
+   * One credit is one ACU.
+   */
+  async quote(slug: string, request: QuoteOutcomeRequest = {}): Promise<OutcomeRunQuote> {
+    const res = await this.http.post(`/v1/outcomes/${encodeURIComponent(slug)}/quote`, request);
+    return res.data.quote as OutcomeRunQuote;
   }
 
   /** One run's status and, once finished, its `result` (`GET /v1/outcomes/runs/{id}`). */

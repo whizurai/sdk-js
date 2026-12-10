@@ -2,6 +2,7 @@
  * Outcome runs — run a published outcome by slug, poll it, read its assets.
  *
  *   POST /v1/outcomes/{slug}/runs        → RunOutcomeResponse (202 new, 200 idempotent replay)
+ *   POST /v1/outcomes/{slug}/quote       → QuoteOutcomeResponse (what a run would hold; starts nothing)
  *   GET  /v1/outcomes/runs/{id}          → GetOutcomeRunResponse
  *   GET  /v1/outcomes/runs/{id}/assets   → OutcomeRunAssetsResponse
  *   GET  /v1/outcomes/{slug}/runs        → ListOutcomeRunsResponse
@@ -14,7 +15,7 @@
  *   GET  /v1/outcomes/runs/{id}/invocations/{invocationId}      → InteractiveInvocationDetail
  *   GET  /v1/outcomes/runs/{id}/events                          → OutcomeRunEventsResponse
  *
- * Mirrors `@whizurai/types/outcomes` 1.9.0, whizai-platform
+ * Mirrors `@whizurai/types/outcomes` 1.25.0, whizai-platform
  * apps/api-gateway/src/routes/v1/outcomes.ts and the
  * `OutcomeRun*` schemas in docs/api/openapi.yaml.
  */
@@ -72,6 +73,54 @@ export interface OutcomeRunHandle {
 
 export interface RunOutcomeResponse {
   outcomeRun: OutcomeRunHandle;
+}
+
+/**
+ * Body of `POST /v1/outcomes/{slug}/quote` (optional). Inputs may be incomplete: an unset
+ * input is priced at its default.
+ */
+export interface QuoteOutcomeRequest {
+  /** The app the run would belong to, as for a run. */
+  appId?: string;
+  /** Variant slug; omitted quotes the default variant. */
+  variant?: string;
+  /** Keyed by the outcome's unlocked `fieldKey`s; may be incomplete. */
+  inputs?: Record<string, unknown>;
+}
+
+/** Where a quote's `estimatedACU` comes from. `unquoted` cannot be priced, so cannot start. */
+export type OutcomeQuoteSource = 'declared' | 'quoted' | 'free' | 'unquoted';
+
+/**
+ * Why a quoted run would not start now: `INSUFFICIENT_BALANCE`, `BILLING_NOT_PROVISIONED`,
+ * `QUOTE_UNAVAILABLE`, or a tester-allowance code (`MODEL_NOT_ALLOWED`,
+ * `TESTER_PROVIDER_BUDGET_EXHAUSTED`, `TESTER_LOCAL_IMAGES_EXHAUSTED`, `TESTER_CONCURRENCY_LIMIT`).
+ */
+export interface OutcomeQuoteRefusal {
+  code: string;
+  message: string;
+}
+
+/**
+ * What a run with these inputs would hold from the balance, and whether it would start now.
+ * Same pricing and admission checks as `POST /v1/outcomes/{slug}/runs`; nothing is started.
+ * The run is charged only what it uses; the hold is released when it ends.
+ */
+export interface OutcomeRunQuote {
+  /** What the run would hold, in ACU (one credit is one ACU). */
+  estimatedACU: number;
+  source: OutcomeQuoteSource;
+  /** The organization runs without a balance limit. */
+  unlimited: boolean;
+  /** Spendable balance after what runs in flight hold; null when unlimited or unfunded. */
+  availableACU: number | null;
+  canStart: boolean;
+  /** Set when `canStart` is false (still a 200). */
+  refusal: OutcomeQuoteRefusal | null;
+}
+
+export interface QuoteOutcomeResponse {
+  quote: OutcomeRunQuote;
 }
 
 /** `outcomeRun` of `GET /v1/outcomes/runs/{id}`. */

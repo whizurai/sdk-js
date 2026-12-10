@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.22.0
+
+### Added
+
+- `client.outcomes.quote(slug, { inputs?, variant?, appId? })` (`POST /v1/outcomes/{slug}/quote`):
+  what a run would hold from the balance and whether it would start now, without starting
+  it. Returns `OutcomeRunQuote`. Types `QuoteOutcomeRequest`, `QuoteOutcomeResponse`,
+  `OutcomeRunQuote`, `OutcomeQuoteSource`, `OutcomeQuoteRefusal` mirror `@whizurai/types`
+  1.25.0 (whizai-platform #1246).
+
 ## 3.21.0
 
 ### Added
