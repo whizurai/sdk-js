@@ -292,6 +292,64 @@ describe('client.outcomes', () => {
       });
     });
 
+    it('createRevision() posts to /v1/outcomes/runs/{id}/revisions with no body and returns the body', async () => {
+      const body = {
+        outcomeRun: {
+          id: 'or_2',
+          status: 'RUNNING',
+          outcomeSlug: 'interactive-five-shot-story',
+          outcomeVersion: '3',
+          interactive: true,
+          revisionOfRunId: 'or 1',
+          startedAt: '2026-12-15T00:00:00.000Z',
+        },
+        statusUrl: '/v1/outcomes/runs/or_2',
+        workspace: { ...workspace, runId: 'or_2', revisionOfRunId: 'or 1' },
+      };
+      mockHttp.post.mockResolvedValueOnce({ status: 201, data: body });
+      const out = await client.outcomes.createRevision('or 1');
+      expect(mockHttp.post).toHaveBeenCalledWith('/v1/outcomes/runs/or%201/revisions');
+      expect(out).toEqual(body);
+      expect(out.outcomeRun.revisionOfRunId).toBe('or 1');
+    });
+
+    it('createRevision() resolves the already-open revision (200) the same way', async () => {
+      const body = { outcomeRun: { id: 'or_2', revisionOfRunId: 'or_1' }, statusUrl: '/v1/outcomes/runs/or_2', workspace };
+      mockHttp.post.mockResolvedValueOnce({ status: 200, data: body });
+      expect(await client.outcomes.createRevision('or_1')).toEqual(body);
+    });
+
+    it('createRevision() surfaces NOT_REVISABLE', async () => {
+      const body = { error: 'NOT_REVISABLE', message: 'Only a finished run can be revised.' };
+      mockHttp.post.mockReturnValueOnce(responseErrorInterceptor(makeAxiosError(409, body)));
+      await expect(client.outcomes.createRevision('or_1')).rejects.toMatchObject({ code: 'NOT_REVISABLE', status: 409 });
+    });
+
+    it('command() sends no clientActionId for a revise preview', async () => {
+      const edits = [{ itemId: 'it_1', slot: 'description', expectedRevisionId: 'rev_1', fields: { text: 'a fox at dusk' } }];
+      const plan = { affected: [], retained: [], work: [], generate: {}, inProgress: [], blocked: [], estimateAcu: 4 };
+      mockHttp.post.mockResolvedValueOnce({ status: 202, data: { result: { controlRevision: 3, preview: plan }, workspace } });
+      const out = await client.outcomes.command('or_2', {
+        action: 'revise',
+        edits,
+        expectedControlRevision: 3,
+        preview: true,
+      });
+      expect(mockHttp.post).toHaveBeenCalledWith('/v1/outcomes/runs/or_2/commands', {
+        command: { action: 'revise', edits, expectedControlRevision: 3, preview: true },
+      });
+      expect(out.result.preview).toEqual(plan);
+    });
+
+    it('command() generates a clientActionId for a revise without preview', async () => {
+      const edits = [{ itemId: '', slot: 'input:idea', expectedRevisionId: 'rev_0', fields: { value: 'a fox learns to swim' } }];
+      mockHttp.post.mockResolvedValueOnce({ status: 202, data: { result: { controlRevision: 4, preview: {} }, workspace } });
+      await client.outcomes.command('or_2', { action: 'revise', edits, expectedControlRevision: 3, budgetAcu: 40 });
+      const sent = mockHttp.post.mock.calls[0][1];
+      expect(sent.command).toEqual({ action: 'revise', edits, expectedControlRevision: 3, budgetAcu: 40 });
+      expect(sent.clientActionId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    });
+
     it('command() surfaces STATE_CHANGED with the current workspace', async () => {
       const body = { error: 'STATE_CHANGED', message: 'Refresh.', workspace };
       mockHttp.post.mockReturnValueOnce(responseErrorInterceptor(makeAxiosError(409, body)));

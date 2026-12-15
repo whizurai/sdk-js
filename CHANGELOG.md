@@ -1,5 +1,26 @@
 # Changelog
 
+## 3.25.0
+
+### Added
+
+- `client.outcomes.createRevision(runId)` (`POST /v1/outcomes/runs/{id}/revisions`): opens a
+  revision run of a finished interactive run, or returns the one already open. Returns
+  `OutcomeRunRevisionResponse` (`{ outcomeRun, statusUrl, workspace }`).
+- The `revise` interactive command (`ReviseCommand`, `RevisionEdit`): several edits, their effect
+  and their authorization as one step. `result.preview` is a `RevisionPlan` with and without
+  `preview: true`; a preview writes nothing and takes no `clientActionId`.
+- `OutcomeRun` gains `revisionOfRunId`, `revisions` (`OutcomeRunRevisionRef[]`) and `revisable`.
+  `InteractiveWorkspace` gains `results` (`InteractiveResultView[]`), `revisionOfRunId` and
+  `features.revisions`. New `InteractiveStageKind` (`image`, `video`, `json`, `file`) and the
+  error code `NOT_REVISABLE`. Types mirror `@whizurai/types` 1.28.0 (whizai-platform #1301).
+
+### Changed
+
+- `InteractiveWorkspace.plan` and `InteractiveWorkspace.assembly` are now `| null`: a definition
+  that declares its items has no plan, and a run that returns named results has no assembly.
+  TypeScript callers that read either must check for null.
+
 ## 3.24.0
 
 ### Added

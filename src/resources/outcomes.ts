@@ -1,7 +1,8 @@
 /**
  * Outcomes resource — run a published outcome by slug, poll it to a terminal
  * status, and read the assets it delivered. Interactive item runs are driven
- * with `workspace()`, `command()`, `invocation()` and `events()`.
+ * with `workspace()`, `command()`, `invocation()` and `events()`; a finished one
+ * is revised in a revision run opened with `createRevision()`.
  */
 
 import { AxiosInstance } from 'axios';
@@ -18,6 +19,7 @@ import {
   OutcomeRunAsset,
   OutcomeRunEvent,
   OutcomeRunHandle,
+  OutcomeRunRevisionResponse,
   OutcomeRunQuote,
   OutcomeRunResult,
   SavedOutcomeResult,
@@ -143,6 +145,21 @@ export class OutcomesResource {
     };
     const res = await this.http.post(`/v1/outcomes/runs/${encodeURIComponent(runId)}/commands`, body);
     return res.data as InteractiveCommandResponse;
+  }
+
+  /**
+   * Open a revision run of a finished interactive run
+   * (`POST /v1/outcomes/runs/{id}/revisions`, no body). Resolves with
+   * `{ outcomeRun, statusUrl, workspace }` for a new revision (201) and for the
+   * revision of that run that is already open (200, the same body). Change it
+   * with the `revise` command on the returned run's id: `preview: true` returns
+   * the `RevisionPlan` and writes nothing. 409 NOT_REVISABLE when the run has
+   * not succeeded, 409 NOT_INTERACTIVE for a graph-walk run, 404 `not_available`
+   * where revisions are not enabled.
+   */
+  async createRevision(runId: string): Promise<OutcomeRunRevisionResponse> {
+    const res = await this.http.post(`/v1/outcomes/runs/${encodeURIComponent(runId)}/revisions`);
+    return res.data as OutcomeRunRevisionResponse;
   }
 
   /**
