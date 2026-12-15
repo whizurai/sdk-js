@@ -119,6 +119,7 @@ describe('client.outcomes', () => {
 
   it('quote() posts the request to /v1/outcomes/{slug}/quote and unwraps quote', async () => {
     const quote = {
+      outcomeVersion: 'v1',
       estimatedACU: 12,
       source: 'quoted',
       unlimited: false,
@@ -140,6 +141,37 @@ describe('client.outcomes', () => {
       appId: 'app_1',
     });
     expect(out).toEqual(quote);
+  });
+
+  it('run() and quote() send outcomeVersion to pin an exact published version', async () => {
+    mockHttp.post.mockResolvedValueOnce({
+      status: 202,
+      data: { outcomeRun: { id: 'or_9', status: 'PENDING', outcomeVersion: 'v2', statusUrl: '/v1/outcomes/runs/or_9' } },
+    });
+    const handle = await client.outcomes.run('poster', { title: 'x' }, { outcomeVersion: 'v2' });
+    expect(mockHttp.post).toHaveBeenLastCalledWith('/v1/outcomes/poster/runs', {
+      outcomeVersion: 'v2',
+      inputs: { title: 'x' },
+    });
+    expect(handle.outcomeVersion).toBe('v2');
+
+    mockHttp.post.mockResolvedValueOnce({
+      status: 200,
+      data: {
+        quote: {
+          outcomeVersion: 'v2',
+          estimatedACU: 3,
+          source: 'quoted',
+          unlimited: false,
+          availableACU: 10,
+          canStart: true,
+          refusal: null,
+        },
+      },
+    });
+    const quote = await client.outcomes.quote('poster', { outcomeVersion: 'v2' });
+    expect(mockHttp.post).toHaveBeenLastCalledWith('/v1/outcomes/poster/quote', { outcomeVersion: 'v2' });
+    expect(quote.outcomeVersion).toBe('v2');
   });
 
   it('quote() sends an empty body when given nothing and resolves a refusal', async () => {

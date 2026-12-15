@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.26.0
+
+### Added
+
+- `client.outcomes.run(slug, inputs, { outcomeVersion })` and
+  `client.outcomes.quote(slug, { outcomeVersion })`: run or quote an exact published version
+  (`v3`) instead of the latest. A version that was never published is 404
+  `OUTCOME_VERSION_NOT_FOUND`.
+- `OutcomeRunQuote.outcomeVersion`: the version a quote priced, so a quote and the run that
+  follows can be pinned to the same one. Types mirror `@whizurai/types` 1.29.0
+  (whizai-platform Stage 2a).
+
 ## 3.25.0
 
 ### Added
