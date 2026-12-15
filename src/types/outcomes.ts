@@ -14,8 +14,9 @@
  *   POST /v1/outcomes/runs/{id}/commands                        → InteractiveCommandResponse (202 applied, 200 replay)
  *   GET  /v1/outcomes/runs/{id}/invocations/{invocationId}      → InteractiveInvocationDetail
  *   GET  /v1/outcomes/runs/{id}/events                          → OutcomeRunEventsResponse
+ *   POST /v1/outcomes/runs/{id}/revisions                       → OutcomeRunRevisionResponse (201 new, 200 already open)
  *
- * Mirrors `@whizurai/types/outcomes` 1.25.0, whizai-platform
+ * Mirrors `@whizurai/types/outcomes` 1.28.0, whizai-platform
  * apps/api-gateway/src/routes/v1/outcomes.ts and the
  * `OutcomeRun*` schemas in docs/api/openapi.yaml.
  */
@@ -123,6 +124,13 @@ export interface QuoteOutcomeResponse {
   quote: OutcomeRunQuote;
 }
 
+/** A revision started from a finished run (`OutcomeRun.revisions`). */
+export interface OutcomeRunRevisionRef {
+  runId: string;
+  status: OutcomeRunStatus;
+  createdAt: string;
+}
+
 /** `outcomeRun` of `GET /v1/outcomes/runs/{id}`. */
 export interface OutcomeRun {
   id: string;
@@ -130,6 +138,12 @@ export interface OutcomeRun {
   appId?: string | null;
   /** True for an interactive item run; read `GET /v1/outcomes/runs/{id}/workspace` for its state. */
   interactive?: boolean;
+  /** Set on a revision of a finished run: the run it started from. */
+  revisionOfRunId?: string | null;
+  /** Revisions started from this run, newest first (at most 20). Empty for a run that is not interactive. */
+  revisions?: OutcomeRunRevisionRef[];
+  /** True when this is a finished interactive run and the deployment enables revisions. */
+  revisable?: boolean;
   status: OutcomeRunStatus;
   outcomeSlug: string;
   outcomeVersion: string;
@@ -337,6 +351,69 @@ export interface FinishRemainingCommand {
   preview?: boolean;
 }
 
+/** One edit inside a `revise` command: the same target and fields as `apply_edit`. */
+export interface RevisionEdit {
+  /** Item id, or `''` for a run input. */
+  itemId: string;
+  /** `description`, or `input:<fieldKey>` for a run input. */
+  slot: string;
+  /** The chosen revision this edit replaces. */
+  expectedRevisionId: string;
+  /** `{ value }` for a run input; item fields for a description. */
+  fields: Record<string, string>;
+}
+
+/**
+ * Several edits, their effect and their authorization as one step. With `preview: true`
+ * nothing is written: `result.preview` is the `RevisionPlan` for the state after the edits and
+ * `result.controlRevision` is the state it was computed from. Without it the edits are applied
+ * only if `expectedControlRevision` still matches (409 STATE_CHANGED otherwise) and exactly the
+ * plan's `work` is authorized, capped at `budgetAcu` (400 BUDGET_BELOW_ESTIMATE below the
+ * estimate, and nothing is written). 404 `not_available` where revisions are not enabled.
+ */
+export interface ReviseCommand {
+  action: 'revise';
+  /** 1 to 50 edits, at most one per slot. */
+  edits: RevisionEdit[];
+  expectedControlRevision: number;
+  /** Cap for the work this revision starts; defaults to the estimate. */
+  budgetAcu?: number;
+  preview?: boolean;
+}
+
+/** What a `revise` command would do (or did): `result.preview` of `revise`. */
+export interface RevisionPlan {
+  /** Chosen results that go out of date, each with the change that caused it. */
+  affected: Array<InteractiveStaleSlot & { label: string }>;
+  /** Chosen results that stay current and are reused as they are. */
+  retained: Array<{ itemId: string; slot: string; label: string; revisionId: string; number: number; sha256: string | null }>;
+  /** Every unit of work that would run, and nothing else. */
+  work: Array<{ itemId: string; operation: string; label: string; kind: InteractiveStageKind; estimateAcu: number }>;
+  generate: Record<string, number>;
+  inProgress: InteractiveRemainingWork['inProgress'];
+  /** Not empty means the revision is refused (409 PREREQUISITE_MISSING). */
+  blocked: InteractiveRemainingWork['blocked'];
+  estimateAcu: number;
+}
+
+/** What a stage produces: a file (`image`, `video`, `file`) or a written value (`json`). */
+export type InteractiveStageKind = 'image' | 'video' | 'json' | 'file';
+
+/** `POST /v1/outcomes/runs/{id}/revisions`: the revision run of a finished interactive run. */
+export interface OutcomeRunRevisionResponse {
+  outcomeRun: {
+    id: string;
+    status: OutcomeRunStatus;
+    outcomeSlug: string;
+    outcomeVersion: string;
+    interactive: true;
+    revisionOfRunId: string;
+    startedAt: string;
+  };
+  statusUrl: string;
+  workspace: InteractiveWorkspace;
+}
+
 /** Revoke automatic grants (`pause`) or everything (`cancel`). Submitted work still settles. */
 export interface PauseOrCancelCommand {
   action: 'pause' | 'cancel';
@@ -360,6 +437,7 @@ export type InteractiveCommand =
   | RegeneratePlanCommand
   | ReplacePlanCommand
   | FinishRemainingCommand
+  | ReviseCommand
   | PauseOrCancelCommand
   | RetryCommand;
 
@@ -398,9 +476,10 @@ export interface InteractiveCommandResult {
   revisionId?: string;
   /**
    * Only for `preview: true`: `{ affected: InteractiveStaleSlot[] }` for `apply_edit` /
-   * `choose_version`, an `InteractiveRemainingWork` for `finish_remaining`.
+   * `choose_version`, an `InteractiveRemainingWork` for `finish_remaining`. `revise` returns
+   * its `RevisionPlan` here with and without `preview`.
    */
-  preview?: { affected: InteractiveStaleSlot[] } | InteractiveRemainingWork | Record<string, unknown>;
+  preview?: { affected: InteractiveStaleSlot[] } | InteractiveRemainingWork | RevisionPlan | Record<string, unknown>;
   /** True when this is the stored result of an earlier command with the same `clientActionId`. */
   replayed?: boolean;
   /** True when the command queued work. */
@@ -432,6 +511,7 @@ export type InteractiveCommandErrorCode =
   | 'ACTION_KEY_REUSED' // 409
   | 'GRANT_INACTIVE' // 409
   | 'RUN_TERMINAL' // 409
+  | 'NOT_REVISABLE' // 409, a revision of a run that has not succeeded
   | 'OUTCOME_RESERVATION_UNAVAILABLE' // 409
   | 'NOT_INTERACTIVE'; // 409, a graph-walk run
 
@@ -554,6 +634,20 @@ export interface InteractiveRemainingWork {
   pending: number;
 }
 
+/** One named result of a run without an assembly. */
+export interface InteractiveResultView {
+  key: string;
+  label: string;
+  stage: string;
+  kind: InteractiveStageKind | string;
+  /** True when the stage's chosen revision matches the current inputs. */
+  current: boolean;
+  revisionId: string | null;
+  asset: { url: string; sha256: string | null; bytes: number | null; mimeType: string | null } | null;
+  /** The written value of a `json` stage (or the part of it the result names); null otherwise. */
+  value: unknown;
+}
+
 /** `GET /v1/outcomes/runs/{id}/workspace` — server-derived state of an interactive run. */
 export interface InteractiveWorkspace {
   runId: string;
@@ -565,7 +659,11 @@ export interface InteractiveWorkspace {
   paused: boolean;
   definition: { slug: string; version: string };
   collection: { itemLabel: string; size: number; fields: unknown };
-  stages: Array<{ key: string; label: string; kind: string; estimateAcu: number }>;
+  stages: Array<{ key: string; label: string; kind: InteractiveStageKind | string; estimateAcu: number }>;
+  /** Set on a revision of a finished run: the run it started from. */
+  revisionOfRunId?: string | null;
+  /** Whether `revise` and `POST /v1/outcomes/runs/{id}/revisions` are available in this deployment. */
+  features?: { revisions: boolean };
   /** Mixed-state summary, e.g. `2 clips running · 3 clips ready · 1 shot awaiting review`. */
   summary: string;
   spend: {
@@ -578,23 +676,27 @@ export interface InteractiveWorkspace {
   };
   /** The idea and shared inputs, as slots `input:<fieldKey>` with `itemId: ''`. */
   inputs: InteractiveSlotView[];
+  /** Null when the definition declares its items instead of planning them. */
   plan: {
     chosen: InteractiveRevisionView | null;
     candidates: InteractiveRevisionView[];
     active: InteractiveInvocationView | null;
     lastFailure: InteractiveInvocationView | null;
     estimateAcu: number;
-  };
+  } | null;
   /** In story order. */
   items: InteractiveItemView[];
-  assembly: InteractiveSlotView & {
+  /** Named results of a run that returns a set of files and values instead of one assembled video. */
+  results?: InteractiveResultView[];
+  /** Null when the run's result is its named results. */
+  assembly: (InteractiveSlotView & {
     readyCount: number;
     requiredCount: number;
     blocker: string | null;
     /** Send as `expectedSourceRevisionIds` with `generate` `assemble`. */
     expectedSourceRevisionIds: string[] | null;
     next: InteractiveActionView;
-  };
+  }) | null;
   /** Null until the plan has produced items. */
   finishRemaining: (InteractiveRemainingWork & { enabled: boolean; reason: string | null }) | null;
   automatic: { grantId: string; kind: string; budgetAcu: number | null; scope: unknown } | null;

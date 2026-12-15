@@ -283,6 +283,54 @@ const trail = await client.outcomes.events(handle.id); // oldest first
   `ACTION_KEY_REUSED`.
 - Platform doc: `whizai-platform/docs/interactive-outcome-runs.md`.
 
+#### Revise a finished result
+
+A finished (`SUCCEEDED`) interactive run is not edited in place. `getRun()` reports
+`revisable: true` when it can be revised; `createRevision()` opens a revision run that starts
+from its chosen results, and the `revise` command changes it.
+
+```typescript
+const { outcomeRun, workspace: rev } = await client.outcomes.createRevision(finished.id);
+// outcomeRun.revisionOfRunId === finished.id; calling it again returns the same open revision
+
+const edits = [{
+  itemId: rev.items[0].id,
+  slot: 'description',
+  expectedRevisionId: rev.items[0].description.chosen!.id,
+  fields: { text: 'the fox at dusk, not dawn' }, // keys are the collection's item fields
+}];
+
+// Preview: nothing is written. result.preview is the RevisionPlan.
+const planned = await client.outcomes.command(outcomeRun.id, {
+  action: 'revise',
+  edits,
+  expectedControlRevision: rev.controlRevision,
+  preview: true,
+});
+const plan = planned.result.preview as RevisionPlan; // affected, retained, work, estimateAcu
+
+// Apply the edits and authorize exactly the plan's work, within a cap.
+await client.outcomes.command(outcomeRun.id, {
+  action: 'revise',
+  edits,
+  expectedControlRevision: planned.result.controlRevision,
+  budgetAcu: plan.estimateAcu,
+});
+```
+
+- `revise` takes 1 to 50 edits, at most one per slot. A run input is `itemId: ''`,
+  `slot: 'input:<fieldKey>'`, `fields: { value }`.
+- `plan.retained` results are reused as they are; only `plan.work` runs. A plan with `blocked`
+  entries is refused (409 `PREREQUISITE_MISSING`); a `budgetAcu` under the estimate is 400
+  `BUDGET_BELOW_ESTIMATE` and nothing is written.
+- `createRevision()` is 409 `NOT_REVISABLE` for a run that has not succeeded and 409
+  `NOT_INTERACTIVE` for a graph-walk run. Where revisions are not enabled
+  (`workspace.features.revisions` is false) it and `revise` are 404 `not_available`.
+- The original run lists its revisions in `getRun().revisions`, newest first.
+- A workspace whose definition declares its items has `plan: null`, and one that returns named
+  results instead of one assembled video has `assembly: null` and `results`. Check both for
+  null before reading them.
+
 ## Automations
 
 An automation starts an outcome, capability or workflow when a run finishes, a
