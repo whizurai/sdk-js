@@ -1,5 +1,21 @@
 # Changelog
 
+## 3.28.0
+
+### Added
+
+- Outcome drafts on `client.outcomes`: `createDraft({ name, composition, slug?, metadata? })`,
+  `listDrafts()`, `getDraft(id)`, `updateDraft(id, { expectedRevision, ... })`, `deleteDraft(id)`,
+  `validateDraft(id)`, `publishDraft(id, expectedRevision)` and `draftNextVersion(slug)`.
+- A draft carries `revision`. `updateDraft` and `publishDraft` name the revision last read; a stale
+  one rejects with `code: 'REVISION_CONFLICT'` (409) and nothing is written. A draft that does not
+  pass the publish check rejects with `code: 'VALIDATION_FAILED'` (422). In both cases
+  `error.details` is the response body (`details.currentRevision`, `details.issues`).
+- Types `OutcomeComposition`, `OutcomeBindingSource`, `OutcomeDraft`, `OutcomeDraftValidation`,
+  `OutcomeDraftIssue`, `PublishedOutcomeVersion` and the request shapes. They mirror
+  `@whizurai/types` 1.31.0 (whizai-platform Stage 2c). The draft routes need `outcomes.read`,
+  `outcomes.write` or `outcomes.publish` by name; a new app's keys hold only the first.
+
 ## 3.27.0
 
 ### Added
