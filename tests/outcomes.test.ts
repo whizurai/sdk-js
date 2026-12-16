@@ -143,6 +143,54 @@ describe('client.outcomes', () => {
     expect(out).toEqual(quote);
   });
 
+  it('list(), get() and versions() read the published catalog', async () => {
+    const summary = {
+      slug: 'poster',
+      name: 'Poster',
+      tagline: null,
+      description: null,
+      category: null,
+      tags: [],
+      visibility: 'private',
+      owned: true,
+      latestVersion: 'v2',
+      publishedAt: '2026-12-01T00:00:00.000Z',
+      estimatedACU: 3,
+    };
+    mockHttp.get.mockResolvedValueOnce({ status: 200, data: { outcomes: [summary], nextCursor: 'c1' } });
+    const page = await client.outcomes.list({ scope: 'marketplace', search: 'post', limit: 5 });
+    expect(mockHttp.get).toHaveBeenLastCalledWith('/v1/outcomes', {
+      params: { scope: 'marketplace', search: 'post', limit: 5 },
+    });
+    expect(page).toEqual({ outcomes: [summary], nextCursor: 'c1' });
+
+    const detail = {
+      ...summary,
+      version: 'v2',
+      longDescription: null,
+      estimatedDuration: null,
+      inputs: { fields: [{ fieldKey: 'title', type: 'text', required: true }], satisfied: [], executionValues: {} },
+      results: [{ key: 'image', label: 'Image' }],
+      variants: [],
+    };
+    mockHttp.get.mockResolvedValueOnce({ status: 200, data: { outcome: detail } });
+    expect(await client.outcomes.get('poster')).toEqual(detail);
+    expect(mockHttp.get).toHaveBeenLastCalledWith('/v1/outcomes/poster');
+
+    mockHttp.get.mockResolvedValueOnce({ status: 200, data: { outcome: { ...detail, version: 'v1' } } });
+    expect((await client.outcomes.get('poster', 'v1')).version).toBe('v1');
+    expect(mockHttp.get).toHaveBeenLastCalledWith('/v1/outcomes/poster/versions/v1');
+
+    mockHttp.get.mockResolvedValueOnce({
+      status: 200,
+      data: { versions: [{ version: 'v2', publishedAt: '2026-12-01T00:00:00.000Z' }] },
+    });
+    expect(await client.outcomes.versions('poster')).toEqual([
+      { version: 'v2', publishedAt: '2026-12-01T00:00:00.000Z' },
+    ]);
+    expect(mockHttp.get).toHaveBeenLastCalledWith('/v1/outcomes/poster/versions');
+  });
+
   it('run() and quote() send outcomeVersion to pin an exact published version', async () => {
     mockHttp.post.mockResolvedValueOnce({
       status: 202,

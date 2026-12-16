@@ -1,5 +1,19 @@
 # Changelog
 
+## 3.27.0
+
+### Added
+
+- `client.outcomes.list({ scope, search, visibility, limit, cursor })`: published outcomes the key
+  can run, its organization's or the marketplace's (`GET /v1/outcomes`).
+- `client.outcomes.get(slug, version?)`: one outcome's inputs (`inputs.fields`) and declared
+  results, at the latest published version or at the one named.
+- `client.outcomes.versions(slug)`: every published version, newest first.
+- Types `OutcomeSummary`, `OutcomeDetail`, `OutcomeInputs`, `OutcomeInputField`,
+  `OutcomeVersionSummary`, `ListOutcomesQuery`, `ListOutcomesResponse`. They mirror
+  `@whizurai/types` 1.30.0 (whizai-platform Stage 2b). `list` and `get` need the `catalog.read`
+  scope; `versions` and `get` with a version need `outcomes.read`.
+
 ## 3.26.0
 
 ### Added
