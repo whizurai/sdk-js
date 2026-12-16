@@ -255,6 +255,12 @@ export interface OutcomeCompositionField {
   label: string;
   description?: string;
   uiControl: string;
+  /** The kind of value the field holds. A run's input is checked against it. */
+  type?: 'string' | 'number' | 'boolean' | 'array' | 'object';
+  /** JSON-Schema-style limits on the value (`enum`, `maxLength`, `minimum`, ...), checked when a run is requested. */
+  validation?: Record<string, unknown>;
+  /** Declared intake and rendering hints, for example `acceptedMimeTypes` on a file field. */
+  semanticHints?: Record<string, unknown>;
   options?: string[];
   required: boolean;
   default?: unknown;
@@ -322,7 +328,11 @@ export interface OutcomeDraft {
   category: string | null;
   tags: string[];
   visibility: OutcomeVisibility;
-  /** Null on a draft the dashboard builder last wrote; send a composition to replace it. */
+  /**
+   * The authored form. A draft the dashboard builder last wrote is read back
+   * from what it compiled to. Null when that draft holds something a composition
+   * cannot carry; sending a composition replaces what it does.
+   */
   composition: OutcomeComposition | null;
   createdAt: string;
   updatedAt: string;
