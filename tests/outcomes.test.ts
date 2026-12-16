@@ -186,6 +186,14 @@ describe('client.outcomes', () => {
     expect(mockHttp.delete).toHaveBeenLastCalledWith('/v1/outcome-drafts/d2');
   });
 
+  it('a run carries what it delivered against what its version declared', async () => {
+    const outputContract = { status: 'partial', declared: ['summary', 'document'], produced: ['summary'], missing: ['document'] };
+    mockHttp.get.mockResolvedValueOnce({ status: 200, data: { outcomeRun: { id: 'r1', status: 'SUCCEEDED', result: { summary: 's', document: null }, outputContract } } });
+    const run = await client.outcomes.getRun('r1');
+    expect(run.outputContract?.status).toBe('partial');
+    expect(run.outputContract?.missing).toEqual(['document']);
+  });
+
   it('generates a draft as an operation and waits for it', async () => {
     const pending = { id: 'op1', kind: 'outcome_draft_generation', status: 'pending', createdAt: '2026-12-16T00:00:00.000Z' };
     mockHttp.post.mockResolvedValueOnce({ status: 202, data: { operationId: 'op1', statusUrl: '/v1/operations/op1', operation: pending } });

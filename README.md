@@ -240,6 +240,8 @@ if (run.status === 'SUCCEEDED') {
   `outcomeVersion`. `draftNextVersion(slug)` opens a draft of a published outcome's next version.
   A stale `expectedRevision` rejects with `REVISION_CONFLICT`; the key needs `outcomes.write`
   and, to publish, `outcomes.publish`.
+- A finished run's `outputContract` says which declared results it has: `status: 'partial'` with
+  `missing` keys means the run succeeded without them.
 - Start from a description instead: `generateDraft({ description })` returns an operation, and
   `waitForOperation(operationId)` resolves when it is finished. `operation.result.draft` names the
   draft and says whether it is `publishable`; `result.problems` says what stops it. Nothing is

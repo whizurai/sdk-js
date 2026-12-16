@@ -410,6 +410,26 @@ export interface OutcomeRunRevisionRef {
   createdAt: string;
 }
 
+/**
+ * Which declared results a finished run delivered (whizai-platform
+ * docs/outcome-output-contract.md). An empty list or string is a value; null and an absent key
+ * are not.
+ */
+export interface OutcomeOutputContract {
+  /**
+   * `satisfied`: every declared result has a value. `partial`: some do not, and the run still
+   * succeeded. `unsatisfied`: none does, and the run is `FAILED` with `errorCode`
+   * `OUTPUT_CONTRACT_UNSATISFIED`. `undeclared`: the version declares no results.
+   */
+  status: 'satisfied' | 'partial' | 'unsatisfied' | 'undeclared';
+  /** Result keys the version declares. */
+  declared: string[];
+  /** Declared keys the run has a value for. */
+  produced: string[];
+  /** Declared keys the run has no value for. */
+  missing: string[];
+}
+
 /** `outcomeRun` of `GET /v1/outcomes/runs/{id}`. */
 export interface OutcomeRun {
   id: string;
@@ -431,6 +451,11 @@ export interface OutcomeRun {
   inputs: Record<string, unknown>;
   /** Assembled by the worker on completion; null until then. */
   result: Record<string, unknown> | null;
+  /**
+   * Null while there is nothing to report: the run has not finished, it failed before its results
+   * were assembled, or it is interactive. Absent from a gateway older than this field.
+   */
+  outputContract?: OutcomeOutputContract | null;
   errorMessage: string | null;
   errorCode: string | null;
   estimatedACU: number | null;

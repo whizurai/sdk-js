@@ -18,6 +18,10 @@
 - Types `GenerateOutcomeDraftRequest`, `GenerateOutcomeDraftResponse`, `OutcomeOperation`,
   `OutcomeOperationStatus`, `GeneratedOutcomeDraft` and `TERMINAL_OUTCOME_OPERATION_STATUSES`.
   They mirror `@whizurai/types` 1.32.0 (whizai-platform Stage 2d).
+- `OutcomeRun.outputContract` (`OutcomeOutputContract`): which declared results a finished run
+  delivered. `status` is `satisfied`, `partial` (some results have no value; `missing` names them;
+  the run still succeeded), `unsatisfied` or `undeclared`. A run that produced none of its declared
+  results is now `FAILED` with `errorCode: 'OUTPUT_CONTRACT_UNSATISFIED'` (whizai-platform Stage 2e).
 
 ## 3.28.0
 
