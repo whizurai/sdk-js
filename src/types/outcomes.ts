@@ -218,6 +218,181 @@ export interface ListOutcomeVersionsResponse {
   versions: OutcomeVersionSummary[];
 }
 
+// ---------------------------------------------------------------------------
+// Outcome drafts (POST|GET /v1/outcome-drafts, GET|PATCH|DELETE /v1/outcome-drafts/{id},
+// POST /v1/outcome-drafts/{id}/validate|publish, POST /v1/outcomes/{slug}/drafts)
+//
+// Mirrors whizai-platform packages/capabilities/src/outcome-composition.ts
+// (`OutcomeComposition`) and apps/api-gateway/src/services/outcomes/authoring.ts.
+// ---------------------------------------------------------------------------
+
+/** Where one step input gets its value. */
+export type OutcomeBindingSource =
+  /** A field the caller of a run fills in. */
+  | { kind: 'creator'; fieldKey: string }
+  /** An earlier step's output. `joinWith` joins a list when it reaches a text input. */
+  | { kind: 'step'; stepId: string; outputKey: string; joinWith?: string }
+  /** A constant chosen by the author. */
+  | { kind: 'fixed'; value: unknown }
+  /** Text with `{{field}}` and `{{step.output}}` references. */
+  | { kind: 'template'; template: string };
+
+/** One step: a capability and a source for each input it takes. */
+export interface OutcomeCompositionStep {
+  /** Stable id that other steps and results refer to. */
+  id: string;
+  /** A capability id or slug. */
+  capabilityId: string;
+  capabilityVersion?: string;
+  label?: string;
+  /** Input key to its source. An input with no source is left out. */
+  bindings?: Record<string, OutcomeBindingSource>;
+}
+
+/** A field the caller of a run fills in. */
+export interface OutcomeCompositionField {
+  fieldKey: string;
+  label: string;
+  description?: string;
+  uiControl: string;
+  options?: string[];
+  required: boolean;
+  default?: unknown;
+  placeholder?: string;
+  sectionId?: string;
+}
+
+/** One thing a run returns, and the step output it comes from. */
+export interface OutcomeCompositionResult {
+  /** Key in a run's `result`. */
+  key: string;
+  label: string;
+  stepId: string;
+  outputKey: string;
+  preserveCollection?: boolean;
+  saveToAssets?: boolean;
+}
+
+/** The authored form of an outcome. Steps run in order; a step may only refer to earlier steps. */
+export interface OutcomeComposition {
+  steps: OutcomeCompositionStep[];
+  fields?: OutcomeCompositionField[];
+  results?: OutcomeCompositionResult[];
+}
+
+/** What a draft carries besides its composition. Visibility is not set here; a new outcome is private. */
+export interface OutcomeDraftMetadata {
+  tagline?: string | null;
+  description?: string | null;
+  longDescription?: string | null;
+  category?: string | null;
+  tags?: string[];
+}
+
+/** Body of `POST /v1/outcome-drafts`. */
+export interface CreateOutcomeDraftRequest {
+  name: string;
+  /** Lowercase letters, digits and single hyphens. Made from the name when omitted. */
+  slug?: string;
+  composition: OutcomeComposition;
+  metadata?: OutcomeDraftMetadata;
+}
+
+/** Body of `PATCH /v1/outcome-drafts/{id}`. */
+export interface UpdateOutcomeDraftRequest {
+  /** The `revision` last read. A stale one is 409 `REVISION_CONFLICT` and writes nothing. */
+  expectedRevision: number;
+  name?: string;
+  composition?: OutcomeComposition;
+  metadata?: OutcomeDraftMetadata;
+}
+
+export interface OutcomeDraft {
+  id: string;
+  slug: string;
+  name: string;
+  /** The label this draft publishes as. */
+  version: string;
+  status: 'draft';
+  /** Send it back as `expectedRevision` to change or publish the draft. */
+  revision: number;
+  tagline: string | null;
+  description: string | null;
+  longDescription: string | null;
+  category: string | null;
+  tags: string[];
+  visibility: OutcomeVisibility;
+  /** Null on a draft the dashboard builder last wrote; send a composition to replace it. */
+  composition: OutcomeComposition | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface OutcomeDraftResponse {
+  draft: OutcomeDraft;
+}
+
+/** Query of `GET /v1/outcome-drafts`. */
+export interface ListOutcomeDraftsQuery {
+  /** 1–100, default 20. */
+  limit?: number;
+  cursor?: string;
+}
+
+export interface ListOutcomeDraftsResponse {
+  drafts: OutcomeDraft[];
+  nextCursor: string | null;
+}
+
+/** One reason a draft cannot be published. */
+export interface OutcomeDraftIssue {
+  /**
+   * `missing_source`, `unknown_step`, `forward_reference`, `unknown_field`, `unknown_output`,
+   * `incompatible_type`, `result_unresolved`, `no_results`, `capability_unresolved`, `contract`,
+   * `no_name` or `no_steps`.
+   */
+  code: string;
+  message: string;
+  stepId?: string;
+  inputKey?: string;
+  resultKey?: string;
+}
+
+/** Answer of `POST /v1/outcome-drafts/{id}/validate`. Nothing is written. */
+export interface OutcomeDraftValidation {
+  /** The revision that was checked. */
+  revision: number;
+  publishable: boolean;
+  issues: OutcomeDraftIssue[];
+}
+
+/** `published` of `POST /v1/outcome-drafts/{id}/publish`. */
+export interface PublishedOutcomeVersion {
+  slug: string;
+  /** Pass it as `outcomeVersion` to run or quote exactly this version. */
+  version: string;
+  publishedAt: string;
+  /** The outcome runs attach to. For a next-version draft it is the published outcome, and the draft id stops existing. */
+  outcomeId: string;
+  /** The draft revision that was published. */
+  revision: number;
+}
+
+export interface PublishOutcomeDraftResponse {
+  published: PublishedOutcomeVersion;
+}
+
+/** Error codes of the draft routes, with their HTTP status. */
+export type OutcomeDraftErrorCode =
+  | 'INVALID_INPUT' // 400
+  | 'INVALID_COMPOSITION' // 400
+  | 'DRAFT_NOT_FOUND' // 404
+  | 'OUTCOME_NOT_FOUND' // 404
+  | 'SLUG_TAKEN' // 409
+  | 'REVISION_CONFLICT' // 409, details.currentRevision
+  | 'MANAGED_OUTCOME' // 409
+  | 'VALIDATION_FAILED'; // 422, details.issues
+
 /** A revision started from a finished run (`OutcomeRun.revisions`). */
 export interface OutcomeRunRevisionRef {
   runId: string;

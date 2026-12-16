@@ -31,6 +31,7 @@ const mockHttp = {
   get: jest.fn(),
   post: jest.fn(),
   put: jest.fn(),
+  patch: jest.fn(),
   delete: jest.fn(),
 };
 
@@ -141,6 +142,66 @@ describe('client.outcomes', () => {
       appId: 'app_1',
     });
     expect(out).toEqual(quote);
+  });
+
+  it('drafts: create, read, change, validate, publish and next version', async () => {
+    const composition = {
+      steps: [{ id: 'render', capabilityId: 'image:generate', bindings: { prompt: { kind: 'creator' as const, fieldKey: 'title' } } }],
+      fields: [{ fieldKey: 'title', label: 'Title', uiControl: 'text', required: true }],
+      results: [{ key: 'poster', label: 'Poster', stepId: 'render', outputKey: 'image' }],
+    };
+    const draft = { id: 'd1', slug: 'poster', name: 'Poster', version: 'v1', status: 'draft', revision: 1, composition };
+
+    mockHttp.post.mockResolvedValueOnce({ status: 201, data: { draft } });
+    expect(await client.outcomes.createDraft({ name: 'Poster', composition })).toEqual(draft);
+    expect(mockHttp.post).toHaveBeenLastCalledWith('/v1/outcome-drafts', { name: 'Poster', composition });
+
+    mockHttp.get.mockResolvedValueOnce({ status: 200, data: { drafts: [draft], nextCursor: null } });
+    expect(await client.outcomes.listDrafts({ limit: 5 })).toEqual({ drafts: [draft], nextCursor: null });
+    expect(mockHttp.get).toHaveBeenLastCalledWith('/v1/outcome-drafts', { params: { limit: 5 } });
+
+    mockHttp.get.mockResolvedValueOnce({ status: 200, data: { draft } });
+    expect((await client.outcomes.getDraft('d1')).revision).toBe(1);
+    expect(mockHttp.get).toHaveBeenLastCalledWith('/v1/outcome-drafts/d1');
+
+    mockHttp.patch.mockResolvedValueOnce({ status: 200, data: { draft: { ...draft, revision: 2 } } });
+    expect((await client.outcomes.updateDraft('d1', { expectedRevision: 1, name: 'Poster 2' })).revision).toBe(2);
+    expect(mockHttp.patch).toHaveBeenLastCalledWith('/v1/outcome-drafts/d1', { expectedRevision: 1, name: 'Poster 2' });
+
+    mockHttp.post.mockResolvedValueOnce({ status: 200, data: { revision: 2, publishable: true, issues: [] } });
+    expect(await client.outcomes.validateDraft('d1')).toEqual({ revision: 2, publishable: true, issues: [] });
+    expect(mockHttp.post).toHaveBeenLastCalledWith('/v1/outcome-drafts/d1/validate', {});
+
+    const published = { slug: 'poster', version: 'v1', publishedAt: '2026-12-16T00:00:00.000Z', outcomeId: 'd1', revision: 2 };
+    mockHttp.post.mockResolvedValueOnce({ status: 201, data: { published } });
+    expect(await client.outcomes.publishDraft('d1', 2)).toEqual(published);
+    expect(mockHttp.post).toHaveBeenLastCalledWith('/v1/outcome-drafts/d1/publish', { expectedRevision: 2 });
+
+    mockHttp.post.mockResolvedValueOnce({ status: 201, data: { draft: { ...draft, id: 'd2', version: 'v2' } } });
+    expect((await client.outcomes.draftNextVersion('poster')).version).toBe('v2');
+    expect(mockHttp.post).toHaveBeenLastCalledWith('/v1/outcomes/poster/drafts', {});
+
+    mockHttp.delete.mockResolvedValueOnce({ status: 204, data: '' });
+    await client.outcomes.deleteDraft('d2');
+    expect(mockHttp.delete).toHaveBeenLastCalledWith('/v1/outcome-drafts/d2');
+  });
+
+  it('a stale revision and a failed publish check reject with their code and the response body', async () => {
+    const conflict = { error: 'REVISION_CONFLICT', message: 'The draft is at revision 4, not 2.', details: { currentRevision: 4, expectedRevision: 2 } };
+    mockHttp.patch.mockReturnValueOnce(responseErrorInterceptor(makeAxiosError(409, conflict)));
+    await expect(client.outcomes.updateDraft('d1', { expectedRevision: 2, name: 'x' })).rejects.toMatchObject({
+      code: 'REVISION_CONFLICT',
+      status: 409,
+      details: { details: { currentRevision: 4 } },
+    });
+
+    const invalid = { error: 'VALIDATION_FAILED', message: 'The draft cannot be published as it is.', details: { revision: 2, issues: [{ code: 'missing_source', message: 'Prompt has no source' }] } };
+    mockHttp.post.mockReturnValueOnce(responseErrorInterceptor(makeAxiosError(422, invalid)));
+    await expect(client.outcomes.publishDraft('d1', 2)).rejects.toMatchObject({
+      code: 'VALIDATION_FAILED',
+      status: 422,
+      details: { details: { issues: [{ code: 'missing_source' }] } },
+    });
   });
 
   it('list(), get() and versions() read the published catalog', async () => {

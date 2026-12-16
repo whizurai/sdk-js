@@ -8,6 +8,13 @@
 import { AxiosInstance } from 'axios';
 import { v4 as uuidv4 } from 'uuid';
 import {
+  CreateOutcomeDraftRequest,
+  ListOutcomeDraftsQuery,
+  ListOutcomeDraftsResponse,
+  OutcomeDraft,
+  OutcomeDraftValidation,
+  PublishedOutcomeVersion,
+  UpdateOutcomeDraftRequest,
   InteractiveCommand,
   InteractiveCommandRequest,
   InteractiveCommandResponse,
@@ -98,6 +105,71 @@ export class OutcomesResource {
     const body: RunOutcomeRequest = { ...options, inputs };
     const res = await this.http.post(`/v1/outcomes/${encodeURIComponent(slug)}/runs`, body);
     return res.data.outcomeRun as OutcomeRunHandle;
+  }
+
+  /**
+   * Create a draft from an authored composition (`POST /v1/outcome-drafts`). The platform compiles
+   * it. A draft is saved even when it could not be published yet: ask `validateDraft`.
+   * Needs the `outcomes.write` scope by name. 409 `SLUG_TAKEN` when the slug is in use.
+   */
+  async createDraft(request: CreateOutcomeDraftRequest): Promise<OutcomeDraft> {
+    const res = await this.http.post('/v1/outcome-drafts', request);
+    return res.data.draft as OutcomeDraft;
+  }
+
+  /** The organization's drafts, most recently changed first (`GET /v1/outcome-drafts`). */
+  async listDrafts(query: ListOutcomeDraftsQuery = {}): Promise<ListOutcomeDraftsResponse> {
+    const res = await this.http.get('/v1/outcome-drafts', { params: query });
+    const data = res.data ?? {};
+    return { drafts: data.drafts ?? [], nextCursor: data.nextCursor ?? null };
+  }
+
+  /** One draft, with the `revision` to send back when changing or publishing it. */
+  async getDraft(draftId: string): Promise<OutcomeDraft> {
+    const res = await this.http.get(`/v1/outcome-drafts/${encodeURIComponent(draftId)}`);
+    return res.data.draft as OutcomeDraft;
+  }
+
+  /**
+   * Change a draft (`PATCH /v1/outcome-drafts/{id}`). `expectedRevision` is the revision last
+   * read; if the draft has changed since, nothing is written and the call fails with 409
+   * `REVISION_CONFLICT` (`details.currentRevision`). Returns the draft at its new revision.
+   */
+  async updateDraft(draftId: string, request: UpdateOutcomeDraftRequest): Promise<OutcomeDraft> {
+    const res = await this.http.patch(`/v1/outcome-drafts/${encodeURIComponent(draftId)}`, request);
+    return res.data.draft as OutcomeDraft;
+  }
+
+  /** Delete a draft. A published outcome is not deleted here. */
+  async deleteDraft(draftId: string): Promise<void> {
+    await this.http.delete(`/v1/outcome-drafts/${encodeURIComponent(draftId)}`);
+  }
+
+  /** Whether the draft can be published, and what stops it. Writes nothing. */
+  async validateDraft(draftId: string): Promise<OutcomeDraftValidation> {
+    const res = await this.http.post(`/v1/outcome-drafts/${encodeURIComponent(draftId)}/validate`, {});
+    return res.data as OutcomeDraftValidation;
+  }
+
+  /**
+   * Publish exactly the revision named (`POST /v1/outcome-drafts/{id}/publish`). Runs nothing.
+   * Needs the `outcomes.publish` scope by name. 409 `REVISION_CONFLICT` when the draft has moved
+   * on; 422 `VALIDATION_FAILED` with `details.issues` when it does not pass the publish check.
+   */
+  async publishDraft(draftId: string, expectedRevision: number): Promise<PublishedOutcomeVersion> {
+    const res = await this.http.post(`/v1/outcome-drafts/${encodeURIComponent(draftId)}/publish`, {
+      expectedRevision,
+    });
+    return res.data.published as PublishedOutcomeVersion;
+  }
+
+  /**
+   * A draft of the next version of an outcome the organization published
+   * (`POST /v1/outcomes/{slug}/drafts`). Returns the draft already open if there is one.
+   */
+  async draftNextVersion(slug: string): Promise<OutcomeDraft> {
+    const res = await this.http.post(`/v1/outcomes/${encodeURIComponent(slug)}/drafts`, {});
+    return res.data.draft as OutcomeDraft;
   }
 
   /**

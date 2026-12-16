@@ -234,6 +234,12 @@ if (run.status === 'SUCCEEDED') {
   organization's, or the marketplace's with `scope: 'marketplace'`); `client.outcomes.get(slug)`
   returns one outcome's `inputs.fields` and declared `results`; `client.outcomes.versions(slug)`
   lists its published versions and `client.outcomes.get(slug, 'v2')` reads one of them.
+- Author an outcome without the dashboard: `createDraft({ name, composition })`,
+  `validateDraft(id)` (what stops a publish), `updateDraft(id, { expectedRevision, composition })`
+  and `publishDraft(id, expectedRevision)`, which returns the `version` to pin with
+  `outcomeVersion`. `draftNextVersion(slug)` opens a draft of a published outcome's next version.
+  A stale `expectedRevision` rejects with `REVISION_CONFLICT`; the key needs `outcomes.write`
+  and, to publish, `outcomes.publish`.
 - `client.outcomes.quote(slug, { inputs, variant, appId, outcomeVersion })` says what a run with
   these inputs would hold from the balance and whether it would start now,
   without starting anything (`POST /v1/outcomes/{slug}/quote`). All fields are
