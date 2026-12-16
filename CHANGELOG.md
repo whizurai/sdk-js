@@ -1,5 +1,24 @@
 # Changelog
 
+## 3.29.0
+
+### Added
+
+- `client.outcomes.generateDraft({ description, idempotencyKey? })` starts planning a draft from a
+  description and returns `{ operationId, statusUrl, operation }` at once.
+  `client.outcomes.getOperation(id)` reads the operation and
+  `client.outcomes.waitForOperation(id, { interval?, timeout? })` polls it until it is `succeeded`,
+  `failed` or `cancelled`.
+- A `succeeded` operation carries `result.draft` (`id`, `slug`, `revision`, `publishable`),
+  `result.problems` (what stops a publish) and `result.missing` (what no capability does). The
+  platform never publishes or runs the draft. A `failed` operation resolves with `error`.
+- Starting needs `outcomes.write`; reading needs `outcomes.read`. Too many unfinished operations
+  reject with `code: 'PLANNING_LIMIT'` (429); a key reused with another description rejects with
+  `code: 'IDEMPOTENCY_KEY_REUSED'` (409).
+- Types `GenerateOutcomeDraftRequest`, `GenerateOutcomeDraftResponse`, `OutcomeOperation`,
+  `OutcomeOperationStatus`, `GeneratedOutcomeDraft` and `TERMINAL_OUTCOME_OPERATION_STATUSES`.
+  They mirror `@whizurai/types` 1.32.0 (whizai-platform Stage 2d).
+
 ## 3.28.0
 
 ### Added

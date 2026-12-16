@@ -240,6 +240,10 @@ if (run.status === 'SUCCEEDED') {
   `outcomeVersion`. `draftNextVersion(slug)` opens a draft of a published outcome's next version.
   A stale `expectedRevision` rejects with `REVISION_CONFLICT`; the key needs `outcomes.write`
   and, to publish, `outcomes.publish`.
+- Start from a description instead: `generateDraft({ description })` returns an operation, and
+  `waitForOperation(operationId)` resolves when it is finished. `operation.result.draft` names the
+  draft and says whether it is `publishable`; `result.problems` says what stops it. Nothing is
+  published or run.
 - `client.outcomes.quote(slug, { inputs, variant, appId, outcomeVersion })` says what a run with
   these inputs would hold from the balance and whether it would start now,
   without starting anything (`POST /v1/outcomes/{slug}/quote`). All fields are

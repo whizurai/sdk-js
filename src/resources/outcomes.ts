@@ -9,6 +9,10 @@ import { AxiosInstance } from 'axios';
 import { v4 as uuidv4 } from 'uuid';
 import {
   CreateOutcomeDraftRequest,
+  GenerateOutcomeDraftRequest,
+  GenerateOutcomeDraftResponse,
+  OutcomeOperation,
+  TERMINAL_OUTCOME_OPERATION_STATUSES,
   ListOutcomeDraftsQuery,
   ListOutcomeDraftsResponse,
   OutcomeDraft,
@@ -51,6 +55,14 @@ export interface PollOutcomeRunOptions {
   /** Overall timeout in ms. Default: 600_000 (10 min) */
   timeout?: number;
   onUpdate?: (run: OutcomeRun) => void;
+}
+
+export interface PollOutcomeOperationOptions {
+  /** Polling interval in ms. Default: 3000 */
+  interval?: number;
+  /** Overall timeout in ms. Default: 300_000 (5 min) */
+  timeout?: number;
+  onUpdate?: (operation: OutcomeOperation) => void;
 }
 
 export interface OutcomeCommandOptions {
@@ -115,6 +127,48 @@ export class OutcomesResource {
   async createDraft(request: CreateOutcomeDraftRequest): Promise<OutcomeDraft> {
     const res = await this.http.post('/v1/outcome-drafts', request);
     return res.data.draft as OutcomeDraft;
+  }
+
+  /**
+   * Start planning a draft from a description (`POST /v1/outcome-drafts/generate`). Resolves at
+   * once with the operation; the draft exists only when the operation has `succeeded`. Nothing is
+   * published or run. Needs `outcomes.write`. An organization may have only a few unfinished at
+   * once (429 `PLANNING_LIMIT`). `idempotencyKey` makes a retry return the first operation.
+   */
+  async generateDraft(request: GenerateOutcomeDraftRequest): Promise<GenerateOutcomeDraftResponse> {
+    const res = await this.http.post('/v1/outcome-drafts/generate', request);
+    return res.data as GenerateOutcomeDraftResponse;
+  }
+
+  /** One operation (`GET /v1/operations/{id}`). `result.draft` is set once it `succeeded`. */
+  async getOperation(operationId: string): Promise<OutcomeOperation> {
+    const res = await this.http.get(`/v1/operations/${encodeURIComponent(operationId)}`);
+    return res.data.operation as OutcomeOperation;
+  }
+
+  /**
+   * Poll an operation until it is `succeeded`, `failed` or `cancelled`, or the timeout elapses
+   * (throws {@link TimeoutError}; the operation keeps going on the platform). A `failed`
+   * operation resolves; check `status` and `error`.
+   */
+  async waitForOperation(
+    operationId: string,
+    options: PollOutcomeOperationOptions = {}
+  ): Promise<OutcomeOperation> {
+    const interval = options.interval ?? 3000;
+    const timeout = options.timeout ?? 300_000;
+    const start = Date.now();
+
+    // eslint-disable-next-line no-constant-condition
+    while (true) {
+      const operation = await this.getOperation(operationId);
+      options.onUpdate?.(operation);
+      if (TERMINAL_OUTCOME_OPERATION_STATUSES.includes(operation.status)) return operation;
+      if (Date.now() - start >= timeout) {
+        throw new TimeoutError(`Operation ${operationId} did not finish within ${timeout}ms`);
+      }
+      await sleep(interval);
+    }
   }
 
   /** The organization's drafts, most recently changed first (`GET /v1/outcome-drafts`). */

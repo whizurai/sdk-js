@@ -1065,3 +1065,67 @@ export interface OutcomeRunEvent {
 export interface OutcomeRunEventsResponse {
   events: OutcomeRunEvent[];
 }
+
+/** Body of `POST /v1/outcome-drafts/generate`. */
+export interface GenerateOutcomeDraftRequest {
+  /** What the outcome should do, in plain language. 10–2000 characters. */
+  description: string;
+  /**
+   * Makes a retry return the operation the first call started. The same key with a different
+   * description is refused with 409 `IDEMPOTENCY_KEY_REUSED`.
+   */
+  idempotencyKey?: string;
+}
+
+export type OutcomeOperationStatus = 'pending' | 'running' | 'succeeded' | 'failed' | 'cancelled';
+
+/** Statuses at which an operation is finished and will not change further. */
+export const TERMINAL_OUTCOME_OPERATION_STATUSES: readonly OutcomeOperationStatus[] = [
+  'succeeded',
+  'failed',
+  'cancelled',
+];
+
+/** The draft a generation operation made. Read it whole with `GET /v1/outcome-drafts/{id}`. */
+export interface GeneratedOutcomeDraft {
+  id: string;
+  slug: string;
+  revision: number;
+  /** Whether the draft passes the publish check as it stands. */
+  publishable: boolean;
+}
+
+/**
+ * A long-running operation (`GET /v1/operations/{id}`). The only kind today is
+ * `outcome_draft_generation`. It never publishes and never runs anything.
+ */
+export interface OutcomeOperation {
+  id: string;
+  kind: 'outcome_draft_generation';
+  status: OutcomeOperationStatus;
+  createdAt: string;
+  /** When the operation reached `succeeded`, `failed` or `cancelled`. */
+  completedAt?: string;
+  /** Present when `succeeded`. */
+  result?: {
+    draft: GeneratedOutcomeDraft;
+    /** What stops the draft from being published, in sentences. Empty when it is publishable. */
+    problems: string[];
+    /** What the description asked for that no available capability does. Empty when nothing. */
+    missing: string;
+  };
+  /** Present when `failed` or `cancelled`. */
+  error?: { code: 'PLANNING_FAILED' | 'CANCELLED'; message: string };
+}
+
+/** Answer of `POST /v1/outcome-drafts/generate`: 202 when started, 200 when the key replayed one. */
+export interface GenerateOutcomeDraftResponse {
+  operationId: string;
+  /** Path to poll, `/v1/operations/{operationId}`. */
+  statusUrl: string;
+  operation: OutcomeOperation;
+}
+
+export interface GetOutcomeOperationResponse {
+  operation: OutcomeOperation;
+}
