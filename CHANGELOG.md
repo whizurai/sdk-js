@@ -15,6 +15,9 @@
   `OutcomeDraftIssue`, `PublishedOutcomeVersion` and the request shapes. They mirror
   `@whizurai/types` 1.31.0 (whizai-platform Stage 2c). The draft routes need `outcomes.read`,
   `outcomes.write` or `outcomes.publish` by name; a new app's keys hold only the first.
+- A composition field may carry `type`, `validation` and `semanticHints`. A draft the dashboard
+  builder wrote reads back with a composition; it is `null` only when the draft holds something a
+  composition cannot carry.
 
 ## 3.27.0
 
