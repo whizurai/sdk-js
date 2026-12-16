@@ -230,6 +230,10 @@ if (run.status === 'SUCCEEDED') {
   added. `BILLING_NOT_PROVISIONED` (409) cannot be fixed by buying ACU.
 - `outcomeVersion` (`'v3'`) on `run` options and on `quote` pins an exact published version;
   omitted, the latest runs. `quote.outcomeVersion` says which version was priced.
+- `client.outcomes.list({ scope, search, limit, cursor })` lists published outcomes (the
+  organization's, or the marketplace's with `scope: 'marketplace'`); `client.outcomes.get(slug)`
+  returns one outcome's `inputs.fields` and declared `results`; `client.outcomes.versions(slug)`
+  lists its published versions and `client.outcomes.get(slug, 'v2')` reads one of them.
 - `client.outcomes.quote(slug, { inputs, variant, appId, outcomeVersion })` says what a run with
   these inputs would hold from the balance and whether it would start now,
   without starting anything (`POST /v1/outcomes/{slug}/quote`). All fields are

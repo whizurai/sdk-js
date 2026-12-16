@@ -13,6 +13,10 @@ import {
   InteractiveCommandResponse,
   InteractiveInvocationDetail,
   InteractiveWorkspace,
+  ListOutcomesQuery,
+  ListOutcomesResponse,
+  OutcomeDetail,
+  OutcomeVersionSummary,
   ListOutcomeRunsQuery,
   ListOutcomeRunsResponse,
   OutcomeRun,
@@ -53,6 +57,33 @@ export interface OutcomeCommandOptions {
 
 export class OutcomesResource {
   constructor(private readonly http: AxiosInstance) {}
+
+  /**
+   * Published outcomes the key can run, cursor-paginated (`GET /v1/outcomes`): the
+   * organization's own, or the marketplace's with `scope: 'marketplace'`.
+   */
+  async list(query: ListOutcomesQuery = {}): Promise<ListOutcomesResponse> {
+    const res = await this.http.get('/v1/outcomes', { params: query });
+    const data = res.data ?? {};
+    return { outcomes: data.outcomes ?? [], nextCursor: data.nextCursor ?? null };
+  }
+
+  /**
+   * One outcome: the inputs a run takes (`inputs.fields`) and the results it returns
+   * (`GET /v1/outcomes/{slug}`). With `version`, the outcome as that version published it
+   * (`GET /v1/outcomes/{slug}/versions/{version}`); without, the latest.
+   */
+  async get(slug: string, version?: string): Promise<OutcomeDetail> {
+    const base = `/v1/outcomes/${encodeURIComponent(slug)}`;
+    const res = await this.http.get(version ? `${base}/versions/${encodeURIComponent(version)}` : base);
+    return res.data.outcome as OutcomeDetail;
+  }
+
+  /** Every published version of an outcome, newest first (`GET /v1/outcomes/{slug}/versions`). */
+  async versions(slug: string): Promise<OutcomeVersionSummary[]> {
+    const res = await this.http.get(`/v1/outcomes/${encodeURIComponent(slug)}/versions`);
+    return (res.data?.versions ?? []) as OutcomeVersionSummary[];
+  }
 
   /**
    * Start a run of the published outcome `slug` (`POST /v1/outcomes/{slug}/runs`).

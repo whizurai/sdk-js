@@ -133,6 +133,91 @@ export interface QuoteOutcomeResponse {
   quote: OutcomeRunQuote;
 }
 
+/** Query of `GET /v1/outcomes`. */
+export interface ListOutcomesQuery {
+  /** `own` (default): the caller's organization's outcomes. `marketplace`: any organization's, one per slug. */
+  scope?: 'own' | 'marketplace';
+  /** Case-insensitive match on name, tagline and description. */
+  search?: string;
+  /** Applies to `scope: 'own'` only. */
+  visibility?: OutcomeVisibility;
+  /** 1–100, default 20. */
+  limit?: number;
+  /** `nextCursor` of the previous page. */
+  cursor?: string;
+}
+
+export type OutcomeVisibility = 'private' | 'unlisted' | 'marketplace';
+
+/** One published outcome, as `GET /v1/outcomes` lists it. */
+export interface OutcomeSummary {
+  slug: string;
+  name: string;
+  tagline: string | null;
+  description: string | null;
+  category: string | null;
+  tags: string[];
+  visibility: OutcomeVisibility;
+  /** True when the caller's organization published it. */
+  owned: boolean;
+  /** The newest published version label. A run without `outcomeVersion` uses it. */
+  latestVersion: string | null;
+  publishedAt: string | null;
+  /** The author's estimate. Ask for a quote for the price of a specific run. */
+  estimatedACU: number | null;
+}
+
+export interface ListOutcomesResponse {
+  outcomes: OutcomeSummary[];
+  nextCursor: string | null;
+}
+
+/** One input a caller supplies, keyed by `fieldKey` in the run's `inputs`. */
+export interface OutcomeInputField {
+  fieldKey: string;
+  label?: string;
+  type?: string;
+  required?: boolean;
+  [key: string]: unknown;
+}
+
+/** What a run of an outcome asks of its caller. */
+export interface OutcomeInputs {
+  fields: OutcomeInputField[];
+  /** Inputs already decided, by an earlier step (`upstream`) or by the author (`configured`). */
+  satisfied: Array<{ field: string; source: 'upstream' | 'configured'; value?: unknown }>;
+  /** The values the author fixed, keyed by field. */
+  executionValues: Record<string, unknown>;
+}
+
+/** `outcome` of `GET /v1/outcomes/{slug}` and `GET /v1/outcomes/{slug}/versions/{version}`. */
+export interface OutcomeDetail extends OutcomeSummary {
+  /** The version this description is of. */
+  version: string;
+  longDescription: string | null;
+  estimatedDuration: number | null;
+  inputs: OutcomeInputs;
+  /** What a successful run returns, keyed as in the run's `result`. Empty when the author declared none. */
+  results: Array<{ key: string; label: string }>;
+  variants: Array<{ slug: string }>;
+}
+
+export interface GetOutcomeResponse {
+  outcome: OutcomeDetail;
+}
+
+/** One row of `GET /v1/outcomes/{slug}/versions` (newest first). */
+export interface OutcomeVersionSummary {
+  version: string;
+  publishedAt: string;
+  /** Present only for the organization that published the outcome. */
+  publishedById?: string | null;
+}
+
+export interface ListOutcomeVersionsResponse {
+  versions: OutcomeVersionSummary[];
+}
+
 /** A revision started from a finished run (`OutcomeRun.revisions`). */
 export interface OutcomeRunRevisionRef {
   runId: string;
