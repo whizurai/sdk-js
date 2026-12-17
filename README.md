@@ -592,6 +592,28 @@ edit.models.filter((m) => m.reach === 'explicit'); // run only when named
 await client.capabilities.run('image:edit', { /* ... */ model: edit.models[0].id });
 ```
 
+## Provider catalogue
+
+Every kie.ai and Wivy model WhizAI synced from the providers' own model lists,
+with its use cases, status, input fields per mode and published prices
+(`GET /v1/model-router/provider-catalog`, permission `catalog.read`). Filter by
+`useCase` (`talking-picture`, `image-to-video`, `text-to-video`,
+`text-to-image`, `image-edit`), `host` (`kieai`, `wivy`) and `status`. Without
+`status`, only runnable models are listed: `candidate` runs only when named,
+`validated` may be routed to. List models and prices from here rather than
+keeping a table in the app.
+
+```ts
+const catalog = await client.getProviderCatalog({ useCase: 'talking-picture' });
+for (const m of catalog.models) {
+  m.id; // 'kieai/bytedance/omnihuman-1-5', accepted as `model`
+  m.modes.flatMap((mode) => mode.prices); // [{ usd: 0.14, unit: 'second', label: '720p' }]
+}
+```
+
+An unknown `useCase` is refused with 400; 503 `CATALOG_UNAVAILABLE` means the
+platform could not read the catalogue.
+
 ## Text generation and image description (gateway)
 
 `generateText()` and `describeImage()` call the api-gateway at `baseUrl` (no
