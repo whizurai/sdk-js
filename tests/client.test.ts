@@ -543,6 +543,41 @@ describe('triggers', () => {
     await client.getModelCatalog('image_edit');
     expect(mockHttp.get).toHaveBeenCalledWith('/v1/model-router/catalog', { params: { operation: 'image_edit' } });
   });
+
+  it('getProviderCatalog() reads the provider catalogue', async () => {
+    const catalog = {
+      version: 1,
+      useCases: ['talking-picture', 'image-to-video', 'text-to-video', 'text-to-image', 'image-edit'],
+      models: [
+        {
+          id: 'kieai/bytedance/omnihuman-1-5',
+          host: 'kieai',
+          model: 'bytedance/omnihuman-1-5',
+          status: 'candidate',
+          useCases: ['talking-picture'],
+          modes: [
+            {
+              mode: 'default',
+              useCases: ['talking-picture'],
+              fields: { image: 'image_url', audio: 'audio_url' },
+              prices: [{ usd: 0.14, unit: 'second', label: '720p' }],
+            },
+          ],
+        },
+      ],
+    };
+    mockHttp.get.mockResolvedValueOnce({ data: catalog });
+    expect(await client.getProviderCatalog()).toEqual(catalog);
+    expect(mockHttp.get).toHaveBeenCalledWith('/v1/model-router/provider-catalog', undefined);
+  });
+
+  it('getProviderCatalog(query) passes useCase, host and status', async () => {
+    mockHttp.get.mockResolvedValueOnce({ data: { version: 1, useCases: [], models: [] } });
+    await client.getProviderCatalog({ useCase: 'talking-picture', host: 'wivy', status: 'validated' });
+    expect(mockHttp.get).toHaveBeenCalledWith('/v1/model-router/provider-catalog', {
+      params: { useCase: 'talking-picture', host: 'wivy', status: 'validated' },
+    });
+  });
 });
 
 describe('error normalization', () => {

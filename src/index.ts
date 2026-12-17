@@ -61,6 +61,8 @@ import {
   StatusResponse,
   CatalogOperation,
   ModelCatalog,
+  ProviderCatalog,
+  ProviderCatalogQuery,
   VideoRouteTable,
   WhizuraiConfig,
 } from './types';
@@ -219,6 +221,27 @@ export class WhizuraiClient {
       operation ? { params: { operation } } : undefined,
     );
     return res.data as ModelCatalog;
+  }
+
+  /**
+   * The provider catalogue (`GET /v1/model-router/provider-catalog`): every
+   * kie.ai and Wivy model WhizAI synced from the providers' own lists, with
+   * its use cases, status, input fields per mode and published prices. A
+   * video model listed here may be passed as `model` to a video capability
+   * that reads the provider catalogue. Without `status`, only runnable models
+   * (`candidate`, `validated`) are listed. The platform answers 400 for an
+   * unknown `useCase` and 503 `CATALOG_UNAVAILABLE` when it cannot read it.
+   */
+  async getProviderCatalog(query: ProviderCatalogQuery = {}): Promise<ProviderCatalog> {
+    const params: Record<string, string> = {};
+    if (query.useCase) params.useCase = query.useCase;
+    if (query.host) params.host = query.host;
+    if (query.status) params.status = query.status;
+    const res = await this._http.get(
+      '/v1/model-router/provider-catalog',
+      Object.keys(params).length ? { params } : undefined,
+    );
+    return res.data as ProviderCatalog;
   }
 }
 
