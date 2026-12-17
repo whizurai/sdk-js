@@ -410,6 +410,26 @@ export interface OutcomeRunRevisionRef {
   createdAt: string;
 }
 
+/**
+ * Which declared results a finished run delivered (whizai-platform
+ * docs/outcome-output-contract.md). An empty list or string is a value; null and an absent key
+ * are not.
+ */
+export interface OutcomeOutputContract {
+  /**
+   * `satisfied`: every declared result has a value. `partial`: some do not, and the run still
+   * succeeded. `unsatisfied`: none does, and the run is `FAILED` with `errorCode`
+   * `OUTPUT_CONTRACT_UNSATISFIED`. `undeclared`: the version declares no results.
+   */
+  status: 'satisfied' | 'partial' | 'unsatisfied' | 'undeclared';
+  /** Result keys the version declares. */
+  declared: string[];
+  /** Declared keys the run has a value for. */
+  produced: string[];
+  /** Declared keys the run has no value for. */
+  missing: string[];
+}
+
 /** `outcomeRun` of `GET /v1/outcomes/runs/{id}`. */
 export interface OutcomeRun {
   id: string;
@@ -431,6 +451,11 @@ export interface OutcomeRun {
   inputs: Record<string, unknown>;
   /** Assembled by the worker on completion; null until then. */
   result: Record<string, unknown> | null;
+  /**
+   * Null while there is nothing to report: the run has not finished, it failed before its results
+   * were assembled, or it is interactive. Absent from a gateway older than this field.
+   */
+  outputContract?: OutcomeOutputContract | null;
   errorMessage: string | null;
   errorCode: string | null;
   estimatedACU: number | null;
@@ -1064,4 +1089,68 @@ export interface OutcomeRunEvent {
 /** `GET /v1/outcomes/runs/{id}/events`, oldest first, at most 1000. */
 export interface OutcomeRunEventsResponse {
   events: OutcomeRunEvent[];
+}
+
+/** Body of `POST /v1/outcome-drafts/generate`. */
+export interface GenerateOutcomeDraftRequest {
+  /** What the outcome should do, in plain language. 10–2000 characters. */
+  description: string;
+  /**
+   * Makes a retry return the operation the first call started. The same key with a different
+   * description is refused with 409 `IDEMPOTENCY_KEY_REUSED`.
+   */
+  idempotencyKey?: string;
+}
+
+export type OutcomeOperationStatus = 'pending' | 'running' | 'succeeded' | 'failed' | 'cancelled';
+
+/** Statuses at which an operation is finished and will not change further. */
+export const TERMINAL_OUTCOME_OPERATION_STATUSES: readonly OutcomeOperationStatus[] = [
+  'succeeded',
+  'failed',
+  'cancelled',
+];
+
+/** The draft a generation operation made. Read it whole with `GET /v1/outcome-drafts/{id}`. */
+export interface GeneratedOutcomeDraft {
+  id: string;
+  slug: string;
+  revision: number;
+  /** Whether the draft passes the publish check as it stands. */
+  publishable: boolean;
+}
+
+/**
+ * A long-running operation (`GET /v1/operations/{id}`). The only kind today is
+ * `outcome_draft_generation`. It never publishes and never runs anything.
+ */
+export interface OutcomeOperation {
+  id: string;
+  kind: 'outcome_draft_generation';
+  status: OutcomeOperationStatus;
+  createdAt: string;
+  /** When the operation reached `succeeded`, `failed` or `cancelled`. */
+  completedAt?: string;
+  /** Present when `succeeded`. */
+  result?: {
+    draft: GeneratedOutcomeDraft;
+    /** What stops the draft from being published, in sentences. Empty when it is publishable. */
+    problems: string[];
+    /** What the description asked for that no available capability does. Empty when nothing. */
+    missing: string;
+  };
+  /** Present when `failed` or `cancelled`. */
+  error?: { code: 'PLANNING_FAILED' | 'CANCELLED'; message: string };
+}
+
+/** Answer of `POST /v1/outcome-drafts/generate`: 202 when started, 200 when the key replayed one. */
+export interface GenerateOutcomeDraftResponse {
+  operationId: string;
+  /** Path to poll, `/v1/operations/{operationId}`. */
+  statusUrl: string;
+  operation: OutcomeOperation;
+}
+
+export interface GetOutcomeOperationResponse {
+  operation: OutcomeOperation;
 }

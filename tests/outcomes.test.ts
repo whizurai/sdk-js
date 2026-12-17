@@ -186,6 +186,49 @@ describe('client.outcomes', () => {
     expect(mockHttp.delete).toHaveBeenLastCalledWith('/v1/outcome-drafts/d2');
   });
 
+  it('a run carries what it delivered against what its version declared', async () => {
+    const outputContract = { status: 'partial', declared: ['summary', 'document'], produced: ['summary'], missing: ['document'] };
+    mockHttp.get.mockResolvedValueOnce({ status: 200, data: { outcomeRun: { id: 'r1', status: 'SUCCEEDED', result: { summary: 's', document: null }, outputContract } } });
+    const run = await client.outcomes.getRun('r1');
+    expect(run.outputContract?.status).toBe('partial');
+    expect(run.outputContract?.missing).toEqual(['document']);
+  });
+
+  it('generates a draft as an operation and waits for it', async () => {
+    const pending = { id: 'op1', kind: 'outcome_draft_generation', status: 'pending', createdAt: '2026-12-16T00:00:00.000Z' };
+    mockHttp.post.mockResolvedValueOnce({ status: 202, data: { operationId: 'op1', statusUrl: '/v1/operations/op1', operation: pending } });
+    const started = await client.outcomes.generateDraft({ description: 'A poster from a product photo', idempotencyKey: 'k-12345678' });
+    expect(started.operationId).toBe('op1');
+    expect(mockHttp.post).toHaveBeenLastCalledWith('/v1/outcome-drafts/generate', {
+      description: 'A poster from a product photo',
+      idempotencyKey: 'k-12345678',
+    });
+
+    const done = {
+      ...pending,
+      status: 'succeeded',
+      completedAt: '2026-12-16T00:01:00.000Z',
+      result: { draft: { id: 'd1', slug: 'poster', revision: 1, publishable: false }, problems: ['The result is not connected.'], missing: '' },
+    };
+    mockHttp.get
+      .mockResolvedValueOnce({ status: 200, data: { operation: { ...pending, status: 'running' } } })
+      .mockResolvedValueOnce({ status: 200, data: { operation: done } });
+    const seen: string[] = [];
+    const operation = await client.outcomes.waitForOperation('op1', { interval: 1, onUpdate: (o) => seen.push(o.status) });
+    expect(operation).toEqual(done);
+    expect(seen).toEqual(['running', 'succeeded']);
+    expect(mockHttp.get).toHaveBeenLastCalledWith('/v1/operations/op1');
+  });
+
+  it('a failed operation resolves, and one that does not finish in time rejects', async () => {
+    const failed = { id: 'op2', kind: 'outcome_draft_generation', status: 'failed', createdAt: 'x', error: { code: 'PLANNING_FAILED', message: 'No plan.' } };
+    mockHttp.get.mockResolvedValueOnce({ status: 200, data: { operation: failed } });
+    expect((await client.outcomes.waitForOperation('op2', { interval: 1 })).error?.code).toBe('PLANNING_FAILED');
+
+    mockHttp.get.mockResolvedValue({ status: 200, data: { operation: { ...failed, status: 'running', error: undefined } } });
+    await expect(client.outcomes.waitForOperation('op2', { interval: 1, timeout: 0 })).rejects.toThrow('did not finish within 0ms');
+  });
+
   it('a stale revision and a failed publish check reject with their code and the response body', async () => {
     const conflict = { error: 'REVISION_CONFLICT', message: 'The draft is at revision 4, not 2.', details: { currentRevision: 4, expectedRevision: 2 } };
     mockHttp.patch.mockReturnValueOnce(responseErrorInterceptor(makeAxiosError(409, conflict)));

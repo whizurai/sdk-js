@@ -245,8 +245,13 @@ export { FilesResource } from './resources/files';
 export type { StoredFile, UploadFileParams, PrivateStoragePolicy } from './types/files';
 export { SpeechResource } from './resources/speech';
 export type { SpeechReference, RegisterSpeechReferenceParams } from './types/speech';
-export type { RunOutcomeOptions, PollOutcomeRunOptions, OutcomeCommandOptions } from './resources/outcomes';
-export { TERMINAL_OUTCOME_RUN_STATUSES } from './types/outcomes';
+export type {
+  RunOutcomeOptions,
+  PollOutcomeRunOptions,
+  PollOutcomeOperationOptions,
+  OutcomeCommandOptions,
+} from './resources/outcomes';
+export { TERMINAL_OUTCOME_RUN_STATUSES, TERMINAL_OUTCOME_OPERATION_STATUSES } from './types/outcomes';
 export { InferenceResource, rerankDegradeReason } from './resources/inference';
 export { GatewayInferenceResource } from './resources/gateway-inference';
 
