@@ -382,6 +382,31 @@ describe('client.chat', () => {
   });
 });
 
+describe('client.detectAudioEvents', () => {
+  const HEARD = {
+    events: [{ kind: 'laughter', start: 1, end: 2.5, confidence: 0.9 }],
+    duration: 3600,
+    provider: 'local',
+    model: 'panns-cnn14-dlm+laugh-head-v1',
+  };
+
+  it('posts the audio and returns the events', async () => {
+    mockHttp.post.mockResolvedValueOnce({ status: 200, data: HEARD });
+    expect(await client.detectAudioEvents({ file: 'UklGRg==' }, { timeoutMs: 900_000 })).toEqual(HEARD);
+    expect(mockHttp.post).toHaveBeenCalledWith(
+      '/v1/audio/events',
+      { file: 'UklGRg==', metadata: { timeoutMs: 900_000 } },
+      { timeout: 900_000 }
+    );
+  });
+
+  it('refuses to call without audio', async () => {
+    mockHttp.post.mockClear();
+    await expect(client.detectAudioEvents({ file: '' })).rejects.toMatchObject({ code: 'AUDIO_SOURCE_REQUIRED' });
+    expect(mockHttp.post).not.toHaveBeenCalled();
+  });
+});
+
 describe('client.transcribe', () => {
   const TRANSCRIPTION = {
     text: 'Hello from the narrator.',

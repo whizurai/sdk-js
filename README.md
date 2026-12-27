@@ -798,6 +798,19 @@ res.execution?.resolution;      // alias -> family -> model -> worker; absent = 
   `execution` (`execution`, `runtime`, `fleet_job_id`, `resolution`).
 - Non-streaming only; `stream: true` is not supported by `chat()`.
 
+### Audio events (laughter)
+
+```ts
+const { events, duration } = await client.detectAudioEvents(
+  { file: base64Audio },
+  { timeoutMs: 15 * 60_000 }
+);
+// events: [{ kind: 'laughter', start: 12.48, end: 14.72, confidence: 0.93 }, ...]  (seconds)
+```
+
+For recordings with an audience. An empty `events` means none was heard; an outage rejects. Needs
+`inferenceBaseUrl`. What was measured: whizai-platform `docs/audio-events.md`.
+
 ### Transcription
 
 `client.transcribe(params, options?)` calls model-router's

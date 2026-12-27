@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.31.0
+
+### Added
+
+- `client.detectAudioEvents({ file }, { timeoutMs? })` calls model-router's `POST /v1/audio/events`:
+  when the audience laughed in one recording (`events[]` with `kind`, `start`, `end`, `confidence`).
+  Types `AudioEvent`, `AudioEventsRequest`, `AudioEventsResponse`, `DetectAudioEventsParams` and
+  `DetectAudioEventsCallOptions`. Mirrors `@whizurai/types` 1.34.0.
+
 ## 3.30.0
 
 ### Added

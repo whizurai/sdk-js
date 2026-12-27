@@ -20,6 +20,8 @@ import {
   ChatCompletionRequest,
   ChatCompletionResponse,
   ChatParams,
+  AudioEventsRequest,
+  AudioEventsResponse,
   AudioTranscriptionPending,
   AudioTranscriptionRequest,
   AudioTranscriptionResponse,
@@ -33,6 +35,8 @@ import {
   RerankParams,
   RerankRequest,
   RerankResponse,
+  DetectAudioEventsCallOptions,
+  DetectAudioEventsParams,
   TranscribeCallOptions,
   TranscribeParams,
 } from '../types';
@@ -298,5 +302,24 @@ export class InferenceResource {
       );
     }
     return res.data as AudioTranscriptionResponse;
+  }
+  /**
+   * When the audience laughed in one recording (`POST /v1/audio/events`).
+   * Synchronous; an outage rejects, so an empty `events` means no laughs were heard.
+   */
+  async detectAudioEvents(
+    params: DetectAudioEventsParams,
+    options: DetectAudioEventsCallOptions = {}
+  ): Promise<AudioEventsResponse> {
+    if (typeof params?.file !== 'string' || params.file === '') {
+      throw new ValidationError('detectAudioEvents() requires `file` (base64 audio).', 'AUDIO_SOURCE_REQUIRED');
+    }
+    const body: AudioEventsRequest = { file: params.file };
+    if (options.timeoutMs !== undefined) body.metadata = { timeoutMs: options.timeoutMs };
+    return (await this.post(
+      '/v1/audio/events',
+      body,
+      options.timeoutMs !== undefined ? { timeout: options.timeoutMs } : undefined
+    )) as AudioEventsResponse;
   }
 }
