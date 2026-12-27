@@ -48,7 +48,10 @@ import {
   GatewayCallOptions,
   GenerateTextRequest,
   GenerateTextResponse,
+  AudioEventsResponse,
   AudioTranscriptionResponse,
+  DetectAudioEventsCallOptions,
+  DetectAudioEventsParams,
   TranscribeCallOptions,
   TranscribeParams,
   EmbedParams,
@@ -183,6 +186,17 @@ export class WhizuraiClient {
    */
   transcribe(params: TranscribeParams, options?: TranscribeCallOptions): Promise<AudioTranscriptionResponse> {
     return this._inference.transcribe(params, options);
+  }
+
+  /**
+   * When the audience laughed in one recording (`POST /v1/audio/events` on model-router — needs
+   * `inferenceBaseUrl`). Synchronous: allow a few minutes per hour of audio.
+   */
+  detectAudioEvents(
+    params: DetectAudioEventsParams,
+    options?: DetectAudioEventsCallOptions
+  ): Promise<AudioEventsResponse> {
+    return this._inference.detectAudioEvents(params, options);
   }
 
   /** Unauthenticated gateway health check (`GET /health`). */

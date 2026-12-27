@@ -519,6 +519,50 @@ export interface AudioTranscriptionPending {
   state: string;
 }
 
+// =============================================================================
+// AUDIO EVENTS — POST /v1/audio/events
+// =============================================================================
+
+/** Wire request body of `POST /v1/audio/events`. */
+export interface AudioEventsRequest {
+  /** Base64-encoded audio (a `data:` URL is accepted). */
+  file: string;
+  metadata?: Record<string, unknown>;
+}
+
+export interface AudioEvent {
+  /** The only kind today. */
+  kind: 'laughter';
+  /** Seconds from the start of the recording. */
+  start: number;
+  /** Seconds. */
+  end: number;
+  /** 0..1: the peak within the event. */
+  confidence: number;
+}
+
+/** `200` body of `POST /v1/audio/events`. No laughs is an empty `events`, never an error. */
+export interface AudioEventsResponse {
+  events: AudioEvent[];
+  /** Length of the recording in seconds. */
+  duration: number;
+  provider: string;
+  model: string;
+  processing_seconds?: number | null;
+}
+
+/** Parameters for {@link WhizuraiClient.detectAudioEvents}. */
+export interface DetectAudioEventsParams {
+  /** Base64-encoded audio (or a `data:` URL). 32 kbps mono MP3 is enough. */
+  file: string;
+}
+
+/** Per-call options for {@link WhizuraiClient.detectAudioEvents}. */
+export interface DetectAudioEventsCallOptions {
+  /** Request timeout in ms. Allow a few minutes per hour of audio. Also stops the wait on the router. */
+  timeoutMs?: number;
+}
+
 /** Parameters for {@link WhizuraiClient.transcribe} (camelCase, mapped to the wire). */
 export interface TranscribeParams {
   /** URL of the audio. Exactly one of `fileUrl`, `file`, `artifactId`. */
