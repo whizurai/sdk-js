@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.32.0
+
+### Added
+
+- `responseFormat` on `generateText()` and `describeImage()`: `{ "type": "json_object" }` or a JSON schema, forwarded
+  to the fleet runtime. Use it when the answer is parsed. Needs a platform with the matching gateway change;
+  an older gateway ignores it. Type `GatewayResponseFormat`. Mirrors `@whizurai/types` 1.35.0.
+
 ## 3.31.0
 
 ### Added
