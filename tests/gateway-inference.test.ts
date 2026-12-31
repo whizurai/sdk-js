@@ -52,6 +52,13 @@ describe('generateText()', () => {
     expect(axios.create.mock.calls[0][0].baseURL).toBe('https://api.example.test');
   });
 
+  it('sends responseFormat as given', async () => {
+    mockHttp.post.mockResolvedValueOnce({ data: {} });
+    const body = { prompt: 'x', responseFormat: { type: 'json_object' as const } };
+    await makeClient().generateText(body);
+    expect(mockHttp.post).toHaveBeenCalledWith('/v1/generate/text', body, undefined);
+  });
+
   it('sends no per-call config when no timeout is given', async () => {
     mockHttp.post.mockResolvedValueOnce({ data: {} });
     await makeClient().generateText({ prompt: 'x' });

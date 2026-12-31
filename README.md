@@ -645,6 +645,8 @@ const scene = await client.describeImage(
 console.log(scene.description, scene.model);
 ```
 
+- When you parse the answer, send `responseFormat: { type: 'json_object' }` as well as asking for JSON in
+  the prompt. Leave it off for a plain yes/no or a sentence.
 - Read the served model from the response's `model`, never from your request.
 - `metadata` carries scheduling only; the gateway drops any identity fields.
 - Use `describeImage()` when you need a synchronous answer about the exact bytes

@@ -35,6 +35,12 @@ export type PriorityClass = 'interactive' | 'production' | 'batch' | 'backfill';
  */
 export type GatewayReasoningEffort = 'none' | 'low' | 'medium' | 'high';
 
+/** OpenAI `response_format` as the gateway accepts it. Any other `type` is refused with 400. */
+export type GatewayResponseFormat =
+  | { type: 'text' }
+  | { type: 'json_object' }
+  | { type: 'json_schema'; json_schema: Record<string, unknown> };
+
 /**
  * Request metadata the gateway forwards. Any other key, including app or
  * customer identity, is dropped: identity comes from the API key.
@@ -65,6 +71,8 @@ export interface GenerateTextRequest {
   temperature?: number;
   systemPrompt?: string;
   reasoningEffort?: GatewayReasoningEffort;
+  /** Ask for `{ type: 'json_object' }` when the answer is parsed. Forwarded to the fleet runtime. */
+  responseFormat?: GatewayResponseFormat;
   metadata?: GatewayRequestMetadata;
 }
 
@@ -149,6 +157,8 @@ export interface DescribeImageRequest {
   /** Default 0.2. */
   temperature?: number;
   requestId?: string;
+  /** Ask for `{ type: 'json_object' }` when the answer is parsed. Forwarded to the fleet runtime. */
+  responseFormat?: GatewayResponseFormat;
   metadata?: GatewayRequestMetadata;
 }
 
